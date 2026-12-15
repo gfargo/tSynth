@@ -1,6 +1,7 @@
 import test from 'ava'
 import { keyClashes } from '@gfargo/tsoundkit/keymap'
 import { APP_KEYS, KEYS, midiForKey, sharedAction } from '../keys.js'
+import { HELP_SECTIONS, helpTextLine } from '../ui/help.js'
 
 const press = (
   char: string,
@@ -29,4 +30,19 @@ test('the shared keys do what they do in the other apps', (t) => {
   t.is(sharedAction(press('/')), 'help')
   t.is(sharedAction(press('/', undefined, true)), 'help')
   t.is(sharedAction(press('q')), undefined)
+})
+
+test('every key in the --help text keeps a space before what it does', (t) => {
+  for (const [, keys] of HELP_SECTIONS) {
+    for (const [key, what] of keys) {
+      const line = helpTextLine(key, what)
+      t.true(line.includes(`${key} `) || line.includes(`${key}\n`), key)
+      t.true(line.endsWith(what))
+    }
+  }
+
+  t.is(
+    helpTextLine('Delete, Shift+Backspace', 'take back'),
+    `    Delete, Shift+Backspace\n${' '.repeat(21)}take back`
+  )
 })

@@ -73,6 +73,18 @@ export const HELP_SECTIONS: ReadonlyArray<
   ],
 ]
 
+const KEY_COLUMN = 17
+
+/**
+One key's line in the `--help` text: the keys, then what they do in a
+column of its own. Keys too long for that column get a line to themselves,
+with what they do under the column.
+*/
+export const helpTextLine = (key: string, what: string): string =>
+  key.length < KEY_COLUMN
+    ? `    ${key.padEnd(KEY_COLUMN)}${what}`
+    : `    ${key}\n    ${' '.repeat(KEY_COLUMN)}${what}`
+
 export type HelpProps = {
   readonly width: number
   readonly height: number

@@ -50,7 +50,7 @@ import {
 } from './state.js'
 import { joinOthers, streamClock, SynthSync } from './sync.js'
 import App from './ui/app.js'
-import { HELP_SECTIONS } from './ui/help.js'
+import { HELP_SECTIONS, helpTextLine } from './ui/help.js'
 
 const loopFile = loopPath('tsynth')
 const stateFile = defaultStatePath()
@@ -123,7 +123,7 @@ const cli = meow(
 ${HELP_SECTIONS.map(
   ([title, keys]) =>
     `\n  Keys: ${title.toLowerCase()}\n${keys
-      .map(([key, what]) => `    ${key.padEnd(17)}${what}`)
+      .map(([key, what]) => helpTextLine(key, what))
       .join('\n')}`
 ).join('\n')}
 `,
