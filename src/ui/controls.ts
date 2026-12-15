@@ -7,7 +7,7 @@ import {
   type KeyPress,
 } from '@gfargo/tsoundkit/keys'
 import type { Key } from 'ink'
-import { APP_CHARS, KEY_OFFSETS, sharedAction } from '../keys.js'
+import { APP_CHARS, KEY_OFFSETS, OCTAVE_KEYS, sharedAction } from '../keys.js'
 import type { SynthMachine } from '../machine.js'
 
 type Press = KeyPress<KeyName | 'delete'>
@@ -211,17 +211,14 @@ export class Controls {
       return
     }
 
+    // Z X take Shift too, as they always have; Shift+[ ] stay free.
+    const octave = OCTAVE_KEYS[press.char]
+    if (octave !== undefined && (!press.shift || /^[xz]$/v.test(press.char))) {
+      machine.octave(octave)
+      return
+    }
+
     switch (press.char) {
-      case APP_CHARS.octaveDown: {
-        machine.octave(-1)
-        break
-      }
-
-      case APP_CHARS.octaveUp: {
-        machine.octave(1)
-        break
-      }
-
       case APP_CHARS.chord: {
         machine.nextChord(press.shift ? -1 : 1)
         break
@@ -329,7 +326,7 @@ export class Controls {
         break
       }
 
-      // The looper keeps no redo.
+      // Not in tSynth's key map: tSoundKit's looper has no bring-back yet.
       case 'bringBack': {
         break
       }

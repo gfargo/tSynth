@@ -30,7 +30,7 @@ export const HELP_SECTIONS: ReadonlyArray<
     'Play',
     [
       ["A–'  W–P", 'play (Shift: louder)'],
-      ['Z X', 'octave down / up'],
+      ['Z X  [ ]', 'octave down / up'],
       ['C  Shift+C', 'next chord shape / back'],
       ['Q', 'arpeggiator on / off'],
       ['R', 'arpeggiator hold'],
