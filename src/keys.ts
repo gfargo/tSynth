@@ -14,13 +14,18 @@ tSoundKit's key map. What tSynth does differently, on purpose:
 
 - Letters play notes, laid out as in tPiano: A to ' along the middle row
   for the white keys, W E T Y U O P above for the black ones.
-- Space plays and stops the loop, as in tDrums and tBand. tPiano keeps
-  Space for its sustain pedal; tSynth's arpeggiator hold (R) does that job.
+- Space plays and stops the loop, as in tPiano, tDrums, tBand and tBass.
+  tPiano's sustain pedal is on N; tSynth has no pedal, and the
+  arpeggiator's hold (R) keeps notes going instead.
+- Z X and [ ] move the keys an octave, as in tPiano; tBand and tBass use
+  [ ] too.
 - Tab moves through the panel's sections, as focus moves between panes in
   most terminal apps.
 - 9 writes the loop as WAV and MIDI, as in tDrums and tBass.
 - `/` opens the help as well as `?`, as in tPiano, tDrums and tBass.
-- Nothing brings back what was taken back: the looper keeps no redo.
+- Ctrl+Y brings nothing back yet: tSoundKit's looper, which tSynth plays
+  on, can take notes and layers back but has no bring-back. tPiano's
+  Ctrl+Y works on its own looper.
 */
 export const KEYS = keyMap({
   record: { label: 'record, close the loop, overdub' },
@@ -85,11 +90,19 @@ export const midiForKey = (
 }
 
 /**
-The keys only tSynth has.
+The octave keys and which way each moves: Z and [ down, X and ] up.
+*/
+export const OCTAVE_KEYS: Readonly<Record<string, -1 | 1>> = {
+  z: -1,
+  x: 1,
+  '[': -1,
+  ']': 1,
+}
+
+/**
+The other keys only tSynth has.
 */
 export const APP_CHARS = {
-  octaveDown: 'z',
-  octaveUp: 'x',
   chord: 'c',
   arp: 'q',
   hold: 'r',
@@ -104,7 +117,10 @@ The keys only tSynth has, for checking that none lands on a shared one.
 */
 export const APP_KEYS: Record<string, ActionKeys> = {
   notes: { keys: chars(NOTE_KEYS), label: 'play a note (Shift: louder)' },
-  octave: { keys: chars('zx'), label: 'octave down / up' },
+  octave: {
+    keys: [...chars('zx'), ...chars('[]', false)],
+    label: 'octave down / up',
+  },
   chord: { keys: chars('c'), label: 'chord shape (Shift: back)' },
   arp: { keys: chars('q'), label: 'arpeggiator on / off' },
   hold: { keys: chars('r'), label: 'arpeggiator hold' },

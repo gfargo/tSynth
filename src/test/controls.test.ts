@@ -116,3 +116,20 @@ test('the help takes the keys until it closes', (t) => {
   type('?')
   t.false(controls.getState().showHelp)
 })
+
+test('[ and ] move the octave, as Z and X do', (t) => {
+  const { machine, controls, type } = setup()
+  type(']')
+  t.is(machine.state.octave, 5)
+  type('[', '[')
+  t.is(machine.state.octave, 3)
+  type('x', 'z', ']')
+  t.is(machine.state.octave, 4)
+  // Shift+[ and Shift+] are left free.
+  type('{', '}')
+  t.is(machine.state.octave, 4)
+  // Held, they move once, as Z and X do.
+  controls.handle(key(']', 'press'))
+  controls.handle(key(']', 'repeat'))
+  t.is(machine.state.octave, 5)
+})

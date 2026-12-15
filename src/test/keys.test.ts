@@ -30,6 +30,17 @@ test('the shared keys do what they do in the other apps', (t) => {
   t.is(sharedAction(press('/')), 'help')
   t.is(sharedAction(press('/', undefined, true)), 'help')
   t.is(sharedAction(press('q')), undefined)
+  t.is(sharedAction(press('[')), undefined)
+  t.is(sharedAction(press(']')), undefined)
+})
+
+test('the octave keys are Z X and [ ], and the help says so', (t) => {
+  t.deepEqual(
+    APP_KEYS['octave']?.keys.map(({ char }) => char),
+    ['z', 'x', '[', ']']
+  )
+  const play = HELP_SECTIONS.find(([title]) => title === 'Play')?.[1] ?? []
+  t.true(play.some(([key]) => key === 'Z X  [ ]'))
 })
 
 test('every key in the --help text keeps a space before what it does', (t) => {

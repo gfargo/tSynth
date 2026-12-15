@@ -37,14 +37,14 @@ For the best sound, install [SoX](https://sourceforge.net/projects/sox/) (`brew 
 
 ## Playing
 
-Notes sit on the middle letter row, laid out like a piano as in tPiano: `A` is C, `S` is D, up to `'`, with the black keys on the row above (`W E` `T Y U` `O P`). Hold `Shift` for a louder note. `Z` and `X` move the keys an octave down or up.
+Notes sit on the middle letter row, laid out like a piano as in tPiano: `A` is C, `S` is D, up to `'`, with the black keys on the row above (`W E` `T Y U` `O P`). Hold `Shift` for a louder note. `Z` and `X`, or `[` and `]`, move the keys an octave down or up.
 
 ![The main screen: the patch panel with the filter's cutoff picked, a C major chord held on the keyboard](media/tsynth-main.svg)
 
 | Keys                                        | What they do                                            |
 | ------------------------------------------- | ------------------------------------------------------- |
 | `A S D F G H J K L ; '` and `W E T Y U O P` | Play a note (`Shift`: louder)                           |
-| `Z` `X`                                     | Octave down / up                                        |
+| `Z` `X` or `[` `]`                          | Octave down / up                                        |
 | `C` / `Shift+C`                             | Next chord shape / back (off plays single notes)        |
 | `Q` / `R`                                   | Arpeggiator on or off / hold                            |
 | `V` / `Shift+V`                             | Next patch / back                                       |
@@ -65,7 +65,7 @@ Notes sit on the middle letter row, laid out like a piano as in tPiano: `A` is C
 | `Ctrl+Z`                                    | Suspend to the shell (`fg` brings it back)              |
 | `Ctrl+C`                                    | Quit (your patches and loop are saved)                  |
 
-The keys tSynth shares with [tPiano](https://github.com/gfargo/tPiano), [tDrums](https://github.com/gfargo/tDrums), [tBass](https://github.com/gfargo/tBass) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Enter`, `Space`, `Backspace`, `-` `=`, `0`, `5`, `8`, `9`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `Space` plays the loop, as in tDrums and tBand, where tPiano keeps it for the sustain pedal (in tSynth, the arpeggiator's hold does that job); `9` writes WAV and MIDI, as in tDrums and tBass; and `/` opens the help too.
+The keys tSynth shares with [tPiano](https://github.com/gfargo/tPiano), [tDrums](https://github.com/gfargo/tDrums), [tBass](https://github.com/gfargo/tBass) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Enter`, `Space`, `Backspace`, `-` `=`, `0`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `5` turns the click on and off everywhere but tDrums, which uses `B`; `8` snaps to a grid as in tPiano and tBand, while tDrums and tBass have no snap; `9` writes WAV and MIDI as in tPiano, tDrums and tBass, while tBand saves MIDI from its Song screen; `/` opens the help too, as in tPiano, tDrums and tBass; and `[` `]` change the octave as in tPiano, tBand and tBass. `Ctrl+Y`, which brings back what was taken back in the other four, does nothing in tSynth yet.
 
 ### Patches and the panel
 
