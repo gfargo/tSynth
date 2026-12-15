@@ -133,3 +133,14 @@ test('[ and ] move the octave, as Z and X do', (t) => {
   controls.handle(key(']', 'repeat'))
   t.is(machine.state.octave, 5)
 })
+
+test('M mutes and unmutes, with or without Shift', (t) => {
+  const { machine, type } = setup()
+  type('m')
+  t.true(machine.muted)
+  type('M')
+  t.false(machine.muted)
+  type('?', 'm')
+  t.false(machine.muted)
+  machine.dispose()
+})

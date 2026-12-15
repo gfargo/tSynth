@@ -64,6 +64,7 @@ export const HELP_SECTIONS: ReadonlyArray<
   [
     'App',
     [
+      ['M', 'mute on / off'],
       shared('exportMidi'),
       shared('silence'),
       shared('help'),

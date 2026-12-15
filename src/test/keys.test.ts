@@ -57,3 +57,14 @@ test('every key in the --help text keeps a space before what it does', (t) => {
     `    Delete, Shift+Backspace\n${' '.repeat(21)}take back`
   )
 })
+
+test('M mutes, as in tPiano, and the help says so', (t) => {
+  t.is(sharedAction(press('m')), undefined)
+  t.is(midiForKey('m', 4), undefined)
+  t.deepEqual(
+    APP_KEYS['mute']?.keys.map(({ char }) => char),
+    ['m']
+  )
+  const app = HELP_SECTIONS.find(([title]) => title === 'App')?.[1] ?? []
+  t.true(app.some(([key, what]) => key === 'M' && what === 'mute on / off'))
+})
