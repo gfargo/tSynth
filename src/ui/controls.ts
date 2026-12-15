@@ -273,6 +273,11 @@ export class Controls {
         break
       }
 
+      case 'bringBack': {
+        machine.bringBack()
+        break
+      }
+
       case 'clear': {
         machine.clear()
         break
@@ -328,11 +333,6 @@ export class Controls {
       case 'quit': {
         this.tracker.releaseAll()
         this.options.onQuit?.()
-        break
-      }
-
-      // Not in tSynth's key map: tSoundKit's looper has no bring-back yet.
-      case 'bringBack': {
         break
       }
     }

@@ -54,6 +54,7 @@ export const HELP_SECTIONS: ReadonlyArray<
       shared('playStop'),
       shared('takeBackNote'),
       shared('takeBackLayer'),
+      shared('bringBack'),
       shared('clear'),
       [`${keysFor('tempoDown')} ${keysFor('tempoUp')}`, 'tempo (Shift: ±5)'],
       shared('tapTempo'),

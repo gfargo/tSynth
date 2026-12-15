@@ -182,3 +182,16 @@ test('the header says muted, even in the smallest window', async (t) => {
   app.unmount()
   machine.dispose()
 })
+
+test('the help lists Ctrl+Y below the take-back keys', async (t) => {
+  const { machine } = makeMachine()
+  const app = render(<App machine={machine} />)
+  await delay(20)
+  app.stdin.write('?')
+  await delay(20)
+  const frame = strip(app.lastFrame())
+  t.regex(frame, /Ctrl\+Y\s+bring back what was taken back/v)
+  t.true(frame.indexOf('Ctrl+Y') > frame.indexOf('take back the last layer'))
+  app.unmount()
+  machine.dispose()
+})

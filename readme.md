@@ -56,6 +56,7 @@ Notes sit on the middle letter row, laid out like a piano as in tPiano: `A` is C
 | `Space`                                     | Play or stop the loop                                   |
 | `Backspace`                                 | Take back the last note                                 |
 | `Delete` (or `Shift+Backspace`)             | Take back the last layer                                |
+| `Ctrl+Y`                                    | Bring back what was taken back                          |
 | `\`                                         | Clear the loop (press twice)                            |
 | `-` `=` (`Shift`: ±5) / `0`                 | Tempo down, up / tap the tempo                          |
 | `5` / `8`                                   | Click on or off / snap notes to a grid                  |
@@ -66,7 +67,7 @@ Notes sit on the middle letter row, laid out like a piano as in tPiano: `A` is C
 | `Ctrl+Z`                                    | Suspend to the shell (`fg` brings it back)              |
 | `Ctrl+C`                                    | Quit (your patches and loop are saved)                  |
 
-The keys tSynth shares with [tPiano](https://github.com/gfargo/tPiano), [tDrums](https://github.com/gfargo/tDrums), [tBass](https://github.com/gfargo/tBass) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Enter`, `Space`, `Backspace`, `-` `=`, `0`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `5` turns the click on and off everywhere but tDrums, which uses `B`; `8` snaps to a grid as in tPiano and tBand, while tDrums and tBass have no snap; `9` writes WAV and MIDI as in tPiano, tDrums and tBass, while tBand saves MIDI from its Song screen; `/` opens the help too, as in tPiano, tDrums and tBass; `[` `]` change the octave as in tPiano, tBand and tBass; and `M` mutes all sound as in tPiano. While muted the header says `muted`, the loop keeps time and the keys still light up, but nothing is heard and nothing you play goes into the loop until `M` brings the sound back. `Ctrl+Y`, which brings back what was taken back in the other four, does nothing in tSynth yet.
+The keys tSynth shares with [tPiano](https://github.com/gfargo/tPiano), [tDrums](https://github.com/gfargo/tDrums), [tBass](https://github.com/gfargo/tBass) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Enter`, `Space`, `Backspace`, `Ctrl+Y`, `-` `=`, `0`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `5` turns the click on and off everywhere but tDrums, which uses `B`; `8` snaps to a grid as in tPiano and tBand, while tDrums and tBass have no snap; `9` writes WAV and MIDI as in tPiano, tDrums and tBass, while tBand saves MIDI from its Song screen; `/` opens the help too, as in tPiano, tDrums and tBass; `[` `]` change the octave as in tPiano, tBand and tBass; and `M` mutes all sound as in tPiano. While muted the header says `muted`, the loop keeps time and the keys still light up, but nothing is heard and nothing you play goes into the loop until `M` brings the sound back.
 
 ### Patches and the panel
 
@@ -101,7 +102,7 @@ Once you change a setting, the patch is your own. `Shift+1` to `Shift+4` keep it
 
 ### Looping
 
-Press `Enter`, and recording starts from your first note. Press `Enter` again to close the loop: it plays back from the top and keeps recording over itself, a layer each pass. Press `Enter` once more to just play it. `Space` plays and stops the loop, `Backspace` takes back the last note and `Delete` (or `Shift+Backspace`) the last layer. The header shows where the loop is and how many layers it has, such as `● 1.2 of 2 bars overdub 2 layers`.
+Press `Enter`, and recording starts from your first note. Press `Enter` again to close the loop: it plays back from the top and keeps recording over itself, a layer each pass. Press `Enter` once more to just play it. `Space` plays and stops the loop, `Backspace` takes back the last note and `Delete` (or `Shift+Backspace`) the last layer. `Ctrl+Y` brings back what was taken back, newest first, until you record a new note. The header shows where the loop is and how many layers it has, such as `● 1.2 of 2 bars overdub 2 layers`.
 
 ![Overdubbing on a two-bar loop with the Pluck patch](media/tsynth-loop.svg)
 

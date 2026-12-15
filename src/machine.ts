@@ -7,6 +7,7 @@ import {
 } from '@gfargo/tsoundkit/looper'
 import { PATCHES, samePatch, type Patch } from '@gfargo/tsoundkit/patches'
 import type { ArpSettings } from '@gfargo/tsoundkit/arp'
+import { noteName } from '@gfargo/tsoundkit/instrument'
 import { midiForKey } from './keys.js'
 import type { SynthEngine } from './engine.js'
 import { sectionRows, SECTIONS, nudgeRow, type Section } from './panel.js'
@@ -515,6 +516,21 @@ export class SynthMachine {
       this.looper.undoLayer()
         ? 'Took back the last layer'
         : 'Nothing to take back'
+    )
+  }
+
+  /**
+  Bring back the note or layer taken back last, newest first, until a new
+  note is recorded.
+  */
+  bringBack(): void {
+    const back = this.looper.bringBack()
+    this.say(
+      back.result === 'note'
+        ? `Brought back ${noteName(back.note.midi)}`
+        : back.result === 'layer'
+          ? 'Brought back a layer'
+          : 'Nothing to bring back'
     )
   }
 

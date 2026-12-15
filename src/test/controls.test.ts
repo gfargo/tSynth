@@ -144,3 +144,30 @@ test('M mutes and unmutes, with or without Shift', (t) => {
   t.false(machine.muted)
   machine.dispose()
 })
+
+test('Ctrl+Y brings back what Backspace took back', (t) => {
+  const { machine, output, controls } = setup()
+  machine.record()
+  output.advance(0.1)
+  machine.keyDown('a')
+  output.advance(0.2)
+  machine.keyUp('a')
+  output.advance(1)
+  machine.record()
+  controls.handleInput('', { ...NO_KEY, backspace: true })
+  t.is(machine.message, 'Took back the last note')
+  t.is(machine.looper.kept(), undefined)
+  controls.handleInput('y', { ...NO_KEY, ctrl: true })
+  t.is(machine.message, 'Brought back C4')
+  t.deepEqual(
+    machine.looper
+      .kept()
+      ?.layers.flat()
+      .map((note) => note.midi),
+    [60]
+  )
+  // A plain Y still plays its note.
+  controls.handleInput('y', NO_KEY)
+  t.deepEqual(machine.heldNotes, [68])
+  machine.dispose()
+})
