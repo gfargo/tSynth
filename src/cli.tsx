@@ -1,0 +1,468 @@
+#!/usr/bin/env node
+import fs from 'node:fs'
+import path from 'node:path'
+import process from 'node:process'
+import { render } from 'ink'
+import { Autosaver } from '@gfargo/tsoundkit/autosave'
+import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
+import {
+  describeLoop,
+  keepLoop,
+  lockLoop,
+  loopPath,
+  readLoop,
+  type KeptLoop,
+} from '@gfargo/tsoundkit/loop-file'
+import { fileStamp } from '@gfargo/tsoundkit/midi'
+import { PATCHES, type Patch } from '@gfargo/tsoundkit/patches'
+import { commandProblem } from '@gfargo/tsoundkit/players'
+import {
+  DEFAULT_UNDO_STEPS,
+  MAX_UNDO_STEPS,
+  undoBudgetProblem,
+} from '@gfargo/tsoundkit/undo'
+import meow from 'meow'
+import React from 'react'
+import { SynthEngine } from './engine.js'
+import {
+  exportFormat,
+  freeExportBase,
+  loopToMidi,
+  loopToWav,
+  MAX_LOOPS,
+  wavProblem,
+} from './export.js'
+import { FLAGS } from './flags.js'
+import { SynthMachine } from './machine.js'
+import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
+import {
+  defaultSettingsPath,
+  latencyProblem,
+  readSettings,
+  startOptions,
+  tempoProblem,
+} from './settings.js'
+import {
+  defaultStatePath,
+  findPatch,
+  loadState,
+  serializeState,
+} from './state.js'
+import { joinOthers, streamClock, SynthSync } from './sync.js'
+import App from './ui/app.js'
+import { HELP_SECTIONS } from './ui/help.js'
+
+const loopFile = loopPath('tsynth')
+const stateFile = defaultStatePath()
+
+/* eslint-disable unicorn/no-incorrect-template-string-interpolation -- the help shows literal {rate} placeholders */
+const cli = meow(
+  `
+  Usage
+    $ tsynth                   Play
+    $ tsynth patches           List the patches tSynth comes with
+    $ tsynth export [file]     Write your loop to a .wav or .mid file
+
+  Options
+    --patch, -p      Patch to start on, by number or name (see tsynth patches)
+    --tempo, -t      Tempo in BPM, 40-240
+    --output         Sound output to use: pacat, aplay, sox, ffplay, ..., or none
+    --stream         Custom command that plays raw audio from stdin,
+                     e.g. "pacat --raw --rate={rate} --channels={channels}"
+    --latency        Output latency in seconds, to line up recorded notes
+    --undo           Notes Backspace can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
+    --sync           Play in time with tPiano, tDrums, tBass or tBand
+                     running with --sync in another terminal
+    --fresh          Start without the loop kept from last time; it stays
+                     kept until you record a new one
+    --loops          With export: how many times to play the loop, 1-${MAX_LOOPS}
+                     (default 1)
+    --force          With export: replace the file if it already exists
+
+  Your sounds
+    Arrows and Tab change the patch as it plays. Shift+1 to Shift+4 keep
+    it on a number key; the patch you play, your kept patches and the
+    arpeggiator are saved as you go in
+    ${stateFile}
+
+  Your loop
+    Enter records from your first note. Enter again closes the loop and
+    keeps recording over it, a layer each pass; Enter once more just plays.
+    The loop is saved as you go in
+    ${loopFile}
+    and opens, stopped, at the next start: Space plays it. tsynth export
+    writes it out with the patch you're playing.
+
+  Sound
+    tSynth makes its own audio and streams it to a player on your PATH:
+    pacat or aplay on Linux, SoX (play) or ffplay anywhere. Install SoX
+    for the best sound: brew install sox, apt install sox, or
+    winget install sox.
+
+  Settings
+    Defaults for --output, --stream, --latency, --undo and --tempo can be
+    kept in ${defaultSettingsPath()}
+    as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
+    where the export key saves. Flags typed on the command line win.
+
+  Playing together
+    Start tSynth, tPiano, tDrums, tBass or tBand with --sync in separate
+    terminals. The first one leads and the others follow its beat; the loop
+    and the arpeggiator start on the next bar, and a tempo change in any of
+    them reaches all of them.
+
+  Holding notes
+    A note sounds for as long as you hold its key in a terminal that reports
+    key releases (kitty keyboard protocol): kitty, Ghostty, WezTerm, iTerm2,
+    Alacritty, foot, Windows Terminal 1.25+ or VS Code. Elsewhere releases
+    are estimated. R holds the arpeggio after you let go.
+
+  Colors
+    Set NO_COLOR to draw without colors. Held keys and the picked setting
+    then show in reverse video.
+${HELP_SECTIONS.map(
+  ([title, keys]) =>
+    `\n  Keys: ${title.toLowerCase()}\n${keys
+      .map(([key, what]) => `    ${key.padEnd(17)}${what}`)
+      .join('\n')}`
+).join('\n')}
+`,
+  {
+    importMeta: import.meta,
+    flags: FLAGS,
+  }
+)
+/* eslint-enable unicorn/no-incorrect-template-string-interpolation -- end of help text */
+
+const fail = (message: string): never => {
+  console.error(message)
+  process.exit(1)
+}
+
+const loopsProblem =
+  Number.isSafeInteger(cli.flags.loops) &&
+  cli.flags.loops >= 1 &&
+  cli.flags.loops <= MAX_LOOPS
+    ? undefined
+    : `--loops needs a whole number from 1 to ${MAX_LOOPS}`
+const flagProblem =
+  loopsProblem ??
+  (cli.flags.undo === undefined
+    ? undefined
+    : undoBudgetProblem(cli.flags.undo)) ??
+  tempoProblem(cli.flags.tempo) ??
+  latencyProblem(cli.flags.latency) ??
+  outputNameProblem(cli.flags.output) ??
+  commandProblem('--stream', cli.flags.stream)
+if (flagProblem !== undefined) {
+  fail(flagProblem)
+}
+
+const picked =
+  cli.flags.patch === undefined ? undefined : findPatch(cli.flags.patch)
+if (picked === undefined && cli.flags.patch !== undefined) {
+  fail(`There's no patch "${cli.flags.patch}". Run tsynth patches to see them.`)
+}
+
+if (cli.input[0] === 'patches') {
+  for (const [index, patch] of PATCHES.entries()) {
+    console.log(`${String(index + 1).padStart(4)}  ${patch.name}`)
+  }
+
+  process.exit(0)
+}
+
+const loaded = loadState(stateFile)
+let { state } = loaded
+if (picked !== undefined) {
+  state = {
+    ...state,
+    patch: picked.patch,
+    source: { kind: 'factory', index: picked.index },
+  }
+}
+
+const notices: string[] = []
+
+/**
+Write the loop to `file`, `loops` times through, as WAV with `patch` or as
+MIDI. `replace` false refuses to write over a file that's there.
+*/
+const writeExport = async (
+  file: string,
+  loop: KeptLoop,
+  patch: Patch,
+  { replace = false, loops = 1 }: { replace?: boolean; loops?: number } = {}
+): Promise<void> => {
+  const data =
+    exportFormat(file) === 'mid'
+      ? loopToMidi(loop, { loops })
+      : await loopToWav(loop, patch, { loops })
+  await fs.promises.writeFile(file, data, { flag: replace ? 'w' : 'wx' })
+}
+
+if (cli.input[0] === 'export') {
+  const {
+    loop,
+    problem = 'No loop kept yet. Record one in tSynth (Enter, play, Enter), then export.',
+  } = readLoop(loopFile)
+  if (loop === undefined) {
+    fail(problem)
+  }
+
+  const kept = loop!
+  const file = path.resolve(cli.input[1] ?? `tsynth-loop-${fileStamp()}.wav`)
+  const format = exportFormat(file)
+  if (format === undefined) {
+    fail(
+      `Can't export to ${path.basename(file)}: tSynth writes .wav or .mid files.`
+    )
+  }
+
+  const tooLong =
+    format === 'wav' ? wavProblem(kept, cli.flags.loops) : undefined
+  if (tooLong !== undefined) {
+    fail(tooLong)
+  }
+
+  if (!cli.flags.force && fs.existsSync(file)) {
+    fail(`${file} already exists. Add --force to replace it.`)
+  }
+
+  try {
+    await writeExport(file, kept, state.patch, {
+      replace: cli.flags.force,
+      loops: cli.flags.loops,
+    })
+  } catch (error) {
+    fail(`Couldn't write ${file}: ${(error as Error).message}`)
+  }
+
+  console.log(
+    format === 'wav'
+      ? `Wrote the loop (${describeLoop(kept)}) with ${state.patch.name} to ${file}`
+      : `Wrote the loop (${describeLoop(kept)}) to ${file}`
+  )
+  process.exit(0)
+} else if (cli.input.length > 0) {
+  fail(`Unknown command "${cli.input[0]}". Run tsynth --help.`)
+}
+
+const { values: settings, problems: settingsProblems } = readSettings()
+notices.push(...settingsProblems)
+if (loaded.problem !== undefined) {
+  notices.push(loaded.problem)
+}
+
+const options = startOptions(settings, {
+  output: cli.flags.output,
+  stream: cli.flags.stream,
+  latency: cli.flags.latency,
+  undo: cli.flags.undo,
+  tempo: cli.flags.tempo,
+})
+
+// Only one tSynth keeps the loop at a time, so two don't write over each
+// other's.
+const loopLock = lockLoop(loopFile)
+if (loopLock.held) {
+  process.once('exit', loopLock.release)
+} else {
+  notices.push("Another tSynth is open, so this one's loop isn't kept")
+}
+
+const kept = cli.flags.fresh || !loopLock.held ? {} : readLoop(loopFile)
+if (kept.problem !== undefined) {
+  notices.push(kept.problem)
+}
+
+const engine = new SynthEngine(SAMPLE_RATE, state.patch, state.arp)
+const [{ output, problems }, link] = await Promise.all([
+  openOutput(engine, {
+    prefer: options.output,
+    streamCommand: options.stream,
+    latency: options.latency,
+  }),
+  cli.flags.sync
+    ? joinOthers(options.tempo ?? kept.loop?.tempo ?? 120).catch(() => {
+        notices.push(
+          "Sync: couldn't reach the other apps, so tSynth plays on its own"
+        )
+        return undefined
+      })
+    : undefined,
+])
+if (output.kind !== 'stream' && problems.length > 0) {
+  notices.push(`Sound: ${problems.join('; ')}`)
+}
+
+engine.heardFrame = () => output.heardFrame()
+
+let latestState = state
+const saveProblem = (error: Error) =>
+  `Couldn't save patches to ${stateFile}: ${error.message}`
+// Replaced once the machine exists, to show the problem on screen.
+let showProblem = (_message: string): void => undefined
+// Saves a moment after a change, and on quit. A file that couldn't be read
+// or copied aside is left alone.
+const saver = new Autosaver({
+  file: stateFile,
+  content: () => (loaded.keepFile ? undefined : serializeState(latestState)),
+  saved: loaded.isNew ? undefined : serializeState(state),
+  onError(error) {
+    showProblem(saveProblem(error))
+  },
+})
+
+const machine = new SynthMachine({
+  engine,
+  output,
+  state,
+  undo: options.undo,
+  tempo: options.tempo,
+  loop: kept.loop,
+  onStateChange(next) {
+    latestState = next
+    saver.change()
+  },
+})
+if (kept.loop !== undefined) {
+  if (options.tempo !== undefined) {
+    machine.looper.setTempo(options.tempo)
+  }
+
+  notices.push(
+    `Your last loop is open (${describeLoop(kept.loop)}): Space plays it`
+  )
+}
+
+const loopKeeper = loopLock.held
+  ? keepLoop({
+      looper: machine.looper,
+      file: loopFile,
+      saved: kept.text,
+      broken: kept.broken,
+      onError(error) {
+        showProblem(`Couldn't keep the loop: ${error.message}`)
+      },
+    })
+  : undefined
+
+const sync =
+  link === undefined
+    ? undefined
+    : new SynthSync({
+        link,
+        clock: streamClock(link, output.stream, SAMPLE_RATE),
+        looper: machine.looper,
+        say(message) {
+          machine.say(message)
+        },
+        changed() {
+          machine.changed()
+        },
+      })
+
+output.onProblem = (message) => {
+  machine.say(message, 30)
+}
+
+output.onNotice = (message) => {
+  machine.changed()
+  machine.say(message, 6)
+}
+
+showProblem = (message) => {
+  machine.say(message, 30)
+}
+
+// Where the export key saves: the exportFolder setting, or the folder
+// tSynth started in.
+const exportFolder = settings.exportFolder ?? process.cwd()
+
+/**
+The export key: the loop once through, as WAV with the patch playing now,
+and as MIDI.
+*/
+const onExport = async (): Promise<string> => {
+  const loop = machine.looper.kept()
+  if (loop === undefined) {
+    return 'No loop to export yet: Enter records one'
+  }
+
+  const tooLong = wavProblem(loop)
+  if (tooLong !== undefined) {
+    return tooLong
+  }
+
+  // Two presses in the same second get their own files.
+  const base = freeExportBase(
+    `tsynth-loop-${fileStamp()}`,
+    ['wav', 'mid'],
+    (file) => fs.existsSync(path.resolve(exportFolder, file))
+  )
+  // The exportFolder setting may name a folder that isn't there yet.
+  await fs.promises.mkdir(exportFolder, { recursive: true })
+  const { patch } = machine
+  await writeExport(path.resolve(exportFolder, `${base}.wav`), loop, patch)
+  await writeExport(path.resolve(exportFolder, `${base}.mid`), loop, patch)
+  return `Saved ${base}.wav and .mid in ${exportFolder}`
+}
+
+// Ink asks the terminal about key-release support as soon as it starts,
+// before its input hook switches the terminal to raw mode. Switching early
+// keeps the terminal's answer from being echoed onto the screen.
+if (process.stdin.isTTY) {
+  process.stdin.setRawMode(true)
+}
+
+const app = render(
+  <App
+    machine={machine}
+    notice={notices.length > 0 ? notices.join('\n') : undefined}
+    syncText={sync === undefined ? undefined : (room) => sync.status(room)}
+    onExport={onExport}
+  />,
+  {
+    alternateScreen: true,
+    exitOnCtrlC: false,
+    kittyKeyboard: KITTY_KEYBOARD,
+    incrementalRendering: true,
+  }
+)
+
+const shutDown = (): boolean => {
+  sync?.close()
+  loopKeeper?.close()
+  machine.dispose()
+  output.close()
+  saver.close()
+  const { problem } = saver
+  if (problem === undefined) {
+    return true
+  }
+
+  try {
+    console.error(saveProblem(problem))
+  } catch {
+    // The terminal may already be gone.
+  }
+
+  return false
+}
+
+// Closing the terminal window or a kill sends these. Ink restores the
+// terminal on its own; save the patches and the loop before the process
+// ends.
+for (const [signal, code] of [
+  ['SIGHUP', 129],
+  ['SIGTERM', 143],
+] as const) {
+  process.once(signal, () => {
+    app.unmount()
+    process.exit(shutDown() ? code : 1)
+  })
+}
+
+await app.waitUntilExit()
+process.exit(shutDown() ? 0 : 1)

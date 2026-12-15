@@ -1,0 +1,118 @@
+import test from 'ava'
+import type { Key } from 'ink'
+import { PATCHES } from '@gfargo/tsoundkit/patches'
+import { Controls } from '../ui/controls.js'
+import { makeMachine } from './helpers.js'
+
+// What Ink reports for a plain character.
+const NO_KEY: Key = {
+  upArrow: false,
+  downArrow: false,
+  leftArrow: false,
+  rightArrow: false,
+  pageDown: false,
+  pageUp: false,
+  home: false,
+  end: false,
+  return: false,
+  escape: false,
+  ctrl: false,
+  shift: false,
+  tab: false,
+  backspace: false,
+  delete: false,
+  meta: false,
+  super: false,
+  hyper: false,
+  capsLock: false,
+  numLock: false,
+}
+
+const key = (
+  char: string,
+  type: 'press' | 'repeat' | 'release',
+  shift = false
+) => ({ char, name: undefined, shift, ctrl: false, meta: false, type })
+
+const setup = (onExport?: () => string | Promise<string>) => {
+  const made = makeMachine()
+  const controls = new Controls({ machine: made.machine, onExport })
+  const type = (...inputs: string[]) => {
+    for (const input of inputs) {
+      controls.handleInput(input, NO_KEY)
+    }
+  }
+
+  return { ...made, controls, type }
+}
+
+test('Shift and a number keeps the patch; the number plays it', (t) => {
+  const { machine, type } = setup()
+  type('!', '!')
+  t.is(machine.state.slots[0]?.name, 'Warm Pad')
+  // From a kept patch, V starts at the first factory one.
+  type('v')
+  t.is(machine.patch.name, PATCHES[0]!.name)
+  type('1')
+  t.is(machine.patch.name, 'Warm Pad')
+})
+
+test('another key between the two presses keeps nothing', (t) => {
+  const { machine, type } = setup()
+  type('@', 'x', '@')
+  t.is(machine.state.slots[1], undefined)
+})
+
+test('Shift steps back through chords and patches', (t) => {
+  const { machine, type } = setup()
+  type('C')
+  t.is(machine.state.chord, 'oct')
+  type('V')
+  t.is(machine.patch.name, PATCHES[0]!.name)
+})
+
+test('a note key holds its note until it is let go', (t) => {
+  const { machine, controls } = setup()
+  controls.handle(key('a', 'press', true))
+  t.deepEqual(machine.heldNotes, [60])
+  controls.handle(key('a', 'repeat'))
+  t.deepEqual(machine.heldNotes, [60])
+  controls.handle(key('a', 'release'))
+  t.deepEqual(machine.heldNotes, [])
+  controls.dispose()
+})
+
+test('a held key repeats only the tempo and the arrows', (t) => {
+  const { machine, controls } = setup()
+  controls.handle(key('=', 'press'))
+  controls.handle(key('=', 'repeat'))
+  t.is(machine.looper.tempo, 98)
+  controls.handle(key('x', 'press'))
+  controls.handle(key('x', 'repeat'))
+  t.is(machine.state.octave, 5)
+})
+
+test('export says what it wrote, or why it could not', async (t) => {
+  const { machine, type } = setup(async () => 'Wrote loop.wav and loop.mid')
+  type('9')
+  t.is(machine.message, 'Exporting…')
+  await Promise.resolve()
+  await Promise.resolve()
+  t.is(machine.message, 'Wrote loop.wav and loop.mid')
+  const failing = setup(() => {
+    throw new Error('no loop yet')
+  })
+  failing.type('9')
+  t.is(failing.machine.message, "Couldn't export: no loop yet")
+})
+
+test('the help takes the keys until it closes', (t) => {
+  const { machine, controls, type } = setup()
+  type('?')
+  t.true(controls.getState().showHelp)
+  type('x', 'a')
+  t.is(machine.state.octave, 4)
+  t.deepEqual(machine.heldNotes, [])
+  type('?')
+  t.false(controls.getState().showHelp)
+})

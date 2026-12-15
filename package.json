@@ -1,0 +1,72 @@
+{
+  "name": "@gfargo/tsynth",
+  "version": "0.1.0",
+  "description": "A polyphonic synth for your terminal: two oscillators, a filter with its own envelope, an LFO, an arpeggiator and one-key chords, with patches to start from and a looper to play over. Built with React and Ink.",
+  "license": "MIT",
+  "repository": "github:gfargo/tSynth",
+  "homepage": "https://github.com/gfargo/tSynth#readme",
+  "bugs": "https://github.com/gfargo/tSynth/issues",
+  "author": "gfargo <ghfargo@gmail.com>",
+  "type": "module",
+  "bin": {
+    "tsynth": "./dist/bin.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prestart": "yarn build",
+    "start": "node dist/bin.js",
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "prepack": "yarn build",
+    "lint": "prettier --check . && xo",
+    "lint:fix": "prettier --write . && xo --fix",
+    "pretest": "yarn build",
+    "test": "ava",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "files": [
+    "dist",
+    "!dist/test",
+    "changelog.md"
+  ],
+  "keywords": [
+    "synth",
+    "synthesizer",
+    "polyphonic",
+    "arpeggiator",
+    "chords",
+    "looper",
+    "terminal",
+    "cli",
+    "tui",
+    "ink",
+    "react",
+    "music"
+  ],
+  "dependencies": {
+    "@gfargo/tsoundkit": "^0.13.0",
+    "ink": "^8.0.0",
+    "meow": "^14.1.0",
+    "react": "^19.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19.3.0",
+    "ava": "^8.6.0",
+    "eslint-config-xo-react": "^0.34.0",
+    "ink-testing-library": "^4.0.0",
+    "prettier": "^3.10.0",
+    "typescript": "^6.0.3",
+    "xo": "^5.0.1"
+  },
+  "ava": {
+    "files": [
+      "dist/**/*.test.js"
+    ]
+  }
+}

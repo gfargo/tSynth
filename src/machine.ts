@@ -1,0 +1,613 @@
+import { CHORD_SHAPES, chordName, chordNotes } from '@gfargo/tsoundkit/chords'
+import type { KeptLoop } from '@gfargo/tsoundkit/loop-file'
+import {
+  Looper,
+  type HeldNote,
+  type LooperState,
+} from '@gfargo/tsoundkit/looper'
+import { PATCHES, samePatch, type Patch } from '@gfargo/tsoundkit/patches'
+import type { ArpSettings } from '@gfargo/tsoundkit/arp'
+import { midiForKey } from './keys.js'
+import type { SynthEngine } from './engine.js'
+import { sectionRows, SECTIONS, nudgeRow, type Section } from './panel.js'
+import {
+  MAX_OCTAVE,
+  MIN_OCTAVE,
+  SLOT_COUNT,
+  type PatchSource,
+  type SynthState,
+} from './state.js'
+
+/**
+How hard a key plays, as MIDI velocity: plain, and with Shift.
+*/
+export const PLAIN_VELOCITY = 80
+export const LOUD_VELOCITY = 112
+
+/**
+What the machine needs of the sound output.
+*/
+export type MachineOutput = {
+  /**
+  The engine frame a key pressed now starts at.
+  */
+  playFrame(): number
+}
+
+export type SynthMachineOptions = {
+  engine: SynthEngine
+  output: MachineOutput
+  state: SynthState
+  /**
+  How many recorded notes Backspace can take back.
+  */
+  undo?: number
+  tempo?: number
+  /**
+  The loop kept from last time, to open.
+  */
+  loop?: KeptLoop
+  /**
+  Told of every change worth saving.
+  */
+  onStateChange?: (state: SynthState) => void
+}
+
+/**
+A key held down: the notes it started and their recordings.
+*/
+type HeldKey = {
+  notes: number[]
+  handles: Array<HeldNote | undefined>
+  loud: boolean
+}
+
+const wrap = (value: number, size: number): number =>
+  ((value % size) + size) % size
+
+/**
+Everything tSynth does, apart from drawing it: the keys, the patch and the
+panel, the arpeggiator and chords, the kept patches and the looper.
+*/
+export class SynthMachine {
+  readonly engine: SynthEngine
+  readonly looper: Looper
+  /**
+  The panel's section and the row picked in each.
+  */
+  section: Section = 'oscillators'
+  private readonly rows = new Map<Section, number>()
+  private stateValue: SynthState
+  private readonly output: MachineOutput
+  private readonly listeners = new Set<() => void>()
+  private readonly held = new Map<string, HeldKey>()
+  private readonly onStateChange: ((state: SynthState) => void) | undefined
+  private messageValue: string | undefined
+  private messageTimer: NodeJS.Timeout | undefined
+  /**
+  The slot waiting for a second Shift press to keep the patch there.
+  */
+  private keepingIn: number | undefined
+  private clearAsked = false
+  private readonly stopListening: () => void
+  private lastLooperState: LooperState
+
+  constructor({
+    engine,
+    output,
+    state,
+    undo,
+    tempo,
+    loop,
+    onStateChange,
+  }: SynthMachineOptions) {
+    this.engine = engine
+    this.output = output
+    this.stateValue = state
+    this.onStateChange = onStateChange
+    engine.patch = state.patch
+    engine.setArpSettings(state.arp)
+    engine.setArp(state.arpOn)
+    this.looper = new Looper(engine, { tempo, undoNotes: undo })
+    if (loop) {
+      this.looper.open(loop)
+    }
+
+    this.lastLooperState = this.looper.state
+    const { looper } = this
+    engine.arpClock = {
+      tempo: () => looper.tempo,
+      beatFrame: (frame) =>
+        looper.running
+          ? looper.frameAt(0)
+          : looper.grid?.nearest(frame, 'beat'),
+    }
+    engine.onArpNote = ({ midi, velocity, on, off }) => {
+      if (looper.state !== 'armed' && !looper.recordingNow) {
+        return
+      }
+
+      const handle = looper.noteStart(midi, Math.round(velocity * 127), on)
+      looper.noteEnd(handle, off)
+    }
+
+    this.stopListening = looper.listen(() => {
+      if (looper.running !== isRunning(this.lastLooperState)) {
+        // Starting or stopping the loop moves the arpeggiator onto its grid.
+        engine.realignArp()
+      }
+
+      this.lastLooperState = looper.state
+      this.changed()
+    })
+  }
+
+  get state(): SynthState {
+    return this.stateValue
+  }
+
+  get patch(): Patch {
+    return this.stateValue.patch
+  }
+
+  get arp(): ArpSettings {
+    return this.stateValue.arp
+  }
+
+  /**
+  Whether the patch has been changed since it was picked.
+  */
+  get edited(): boolean {
+    const origin = this.originPatch
+    return origin === undefined || !samePatch(origin, this.patch)
+  }
+
+  /**
+  The patch it was picked from, as it is now.
+  */
+  get originPatch(): Patch | undefined {
+    const { source, slots } = this.stateValue
+    if (source === undefined) {
+      return undefined
+    }
+
+    return source.kind === 'factory'
+      ? PATCHES[source.index]
+      : slots[source.index]
+  }
+
+  get chordShape() {
+    const { chord } = this.stateValue
+    return CHORD_SHAPES.find((shape) => shape.name === chord)
+  }
+
+  /**
+  The notes sounding now, low to high.
+  */
+  get sounding(): number[] {
+    return this.engine.synth.notes
+  }
+
+  /**
+  The notes the keys are holding (or the arpeggiator has latched), low to
+  high.
+  */
+  get heldNotes(): number[] {
+    if (this.engine.arpeggiating) {
+      return [...this.engine.arp.notes].toSorted((a, b) => a - b)
+    }
+
+    const notes: number[] = []
+    for (const key of this.held.values()) {
+      notes.push(...key.notes)
+    }
+
+    return notes.toSorted((a, b) => a - b)
+  }
+
+  /**
+  The chord the held notes make, if they make one.
+  */
+  get chord(): string | undefined {
+    const notes = this.heldNotes
+    return notes.length > 1 ? chordName(notes) : undefined
+  }
+
+  get message(): string | undefined {
+    return this.messageValue
+  }
+
+  listen(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  /**
+  Show `message` for a few seconds.
+  */
+  say(message: string | undefined, seconds = 4): void {
+    this.messageValue = message
+    if (this.messageTimer !== undefined) {
+      clearTimeout(this.messageTimer)
+      this.messageTimer = undefined
+    }
+
+    if (message !== undefined && Number.isFinite(seconds)) {
+      this.messageTimer = setTimeout(() => {
+        this.messageTimer = undefined
+        if (this.messageValue !== message) {
+          return
+        }
+
+        this.messageValue = undefined
+        this.changed()
+      }, seconds * 1000)
+      this.messageTimer.unref?.()
+    }
+
+    this.changed()
+  }
+
+  // Playing
+
+  keyDown(char: string, loud = false): boolean {
+    const root = midiForKey(char, this.stateValue.octave)
+    if (root === undefined || this.held.has(char)) {
+      return root !== undefined
+    }
+
+    const shape = this.chordShape
+    const notes = shape ? chordNotes(root, shape) : [root]
+    const velocity = loud ? LOUD_VELOCITY : PLAIN_VELOCITY
+    const key: HeldKey = { notes, handles: [], loud }
+    this.held.set(char, key)
+    if (this.engine.arpeggiating) {
+      this.engine.arpVelocity = velocity / 127
+      for (const note of notes) {
+        this.engine.arp.press(note)
+      }
+    } else {
+      const frame = this.output.playFrame()
+      for (const note of notes) {
+        this.engine.noteOn(note, velocity / 127, frame)
+        key.handles.push(this.looper.noteStart(note, velocity))
+      }
+    }
+
+    this.changed()
+    return true
+  }
+
+  keyUp(char: string): void {
+    const key = this.held.get(char)
+    if (!key) {
+      return
+    }
+
+    this.held.delete(char)
+    if (this.engine.arpeggiating) {
+      for (const note of key.notes) {
+        this.engine.arp.release(note)
+      }
+    } else {
+      const frame = this.output.playFrame()
+      for (const [index, note] of key.notes.entries()) {
+        this.engine.noteOff(note, frame)
+        this.looper.noteEnd(key.handles[index])
+      }
+    }
+
+    this.changed()
+  }
+
+  /**
+  Let go of every key, as if they had all come up.
+  */
+  releaseKeys(): void {
+    // Each keyUp deletes the key it lets go of, which a map's iterator
+    // allows.
+    for (const char of this.held.keys()) {
+      this.keyUp(char)
+    }
+  }
+
+  octave(steps: number): void {
+    const octave = Math.min(
+      MAX_OCTAVE,
+      Math.max(MIN_OCTAVE, this.stateValue.octave + steps)
+    )
+    if (octave === this.stateValue.octave) {
+      this.say(
+        steps < 0
+          ? 'The keys are as low as they go'
+          : 'The keys are as high as they go'
+      )
+      return
+    }
+
+    this.update({ octave })
+    this.say(`Keys play from C${octave}`)
+  }
+
+  /**
+  Move to the next chord shape (or back), through one note at a time.
+  */
+  nextChord(steps: number): void {
+    const names = [undefined, ...CHORD_SHAPES.map((shape) => shape.name)]
+    const at = names.indexOf(this.stateValue.chord)
+    const chord = names[wrap(at + steps, names.length)]
+    this.update({ chord })
+    this.say(
+      chord === undefined
+        ? 'Chords off: one note a key'
+        : `Chord shape: ${chord} (C for the next, Shift+C back)`
+    )
+  }
+
+  toggleArp(): void {
+    const arpOn = !this.engine.arpeggiating
+    // Keys held now carry over: their notes move to the arpeggiator, or
+    // back to playing straight.
+    const keys = new Map(this.held)
+    this.releaseKeys()
+    this.engine.setArp(arpOn)
+    this.update({ arpOn })
+    for (const [char, key] of keys) {
+      this.keyDown(char, key.loud)
+    }
+
+    this.say(
+      arpOn
+        ? `Arpeggiator on: ${this.arp.mode}, ${this.arp.rate}`
+        : 'Arpeggiator off'
+    )
+  }
+
+  toggleHold(): void {
+    const hold = !this.arp.hold
+    this.setArp({ ...this.arp, hold })
+    this.say(
+      hold ? 'Hold on: the arpeggio keeps going after you let go' : 'Hold off'
+    )
+  }
+
+  // The panel
+
+  get sections(): readonly Section[] {
+    return SECTIONS
+  }
+
+  /**
+  The row picked in `section`.
+  */
+  rowIndex(section: Section = this.section): number {
+    return this.rows.get(section) ?? 0
+  }
+
+  get row() {
+    return sectionRows(this.section)[this.rowIndex()]!
+  }
+
+  nextSection(steps: number): void {
+    const at = SECTIONS.indexOf(this.section)
+    this.section = SECTIONS[wrap(at + steps, SECTIONS.length)]!
+    this.changed()
+  }
+
+  moveRow(steps: number): void {
+    const rows = sectionRows(this.section)
+    this.rows.set(this.section, wrap(this.rowIndex() + steps, rows.length))
+    this.changed()
+  }
+
+  /**
+  Turn the picked setting by `steps`, `big` for the Shift step.
+  */
+  nudge(steps: number, big = false): void {
+    const { patch, arp } = nudgeRow(
+      this.row,
+      { patch: this.patch, arp: this.arp },
+      steps,
+      big
+    )
+    if (patch !== this.patch) {
+      this.setPatch(patch, this.stateValue.source)
+    }
+
+    if (arp !== this.arp) {
+      this.setArp(arp)
+    }
+  }
+
+  // Patches
+
+  /**
+  Play the next factory patch (or the one before).
+  */
+  nextPatch(steps: number): void {
+    const { source } = this.stateValue
+    const at = source?.kind === 'factory' ? source.index : steps > 0 ? -1 : 0
+    const index = wrap(at + steps, PATCHES.length)
+    this.setPatch({ ...PATCHES[index]! }, { kind: 'factory', index })
+    this.say(`${PATCHES[index]!.name} (${index + 1} of ${PATCHES.length})`)
+  }
+
+  /**
+  Play the patch kept in `slot`.
+  */
+  loadSlot(slot: number): void {
+    this.keepingIn = undefined
+    const patch = this.stateValue.slots[slot]
+    if (!patch) {
+      this.say(
+        `Slot ${slot + 1} is empty: Shift+${slot + 1} keeps this patch there`
+      )
+      return
+    }
+
+    this.setPatch({ ...patch }, { kind: 'slot', index: slot })
+    this.say(`Slot ${slot + 1}: ${patch.name}`)
+  }
+
+  /**
+  Keep the patch in `slot`. The first press asks; a second keeps it.
+  */
+  keepInSlot(slot: number): void {
+    if (slot < 0 || slot >= SLOT_COUNT) {
+      return
+    }
+
+    const there = this.stateValue.slots[slot]
+    if (this.keepingIn !== slot) {
+      this.keepingIn = slot
+      this.say(
+        there
+          ? `Shift+${slot + 1} again to keep this patch in slot ${slot + 1}, over ${there.name}`
+          : `Shift+${slot + 1} again to keep this patch in slot ${slot + 1}`
+      )
+      return
+    }
+
+    this.keepingIn = undefined
+    const slots = [...this.stateValue.slots]
+    slots[slot] = { ...this.patch }
+    this.update({ slots, source: { kind: 'slot', index: slot } })
+    this.say(`Kept ${this.patch.name} in slot ${slot + 1}`)
+  }
+
+  // The loop
+
+  record(): void {
+    this.looper.record()
+    this.clearAsked = false
+  }
+
+  playStop(): void {
+    this.looper.playStop()
+    this.clearAsked = false
+  }
+
+  takeBackNote(): void {
+    const { result } = this.looper.undoNote()
+    this.say(
+      result === 'undone'
+        ? 'Took back the last note'
+        : result === 'used-up'
+          ? 'No more notes to take back one at a time: Shift+Backspace takes a layer'
+          : 'Nothing to take back'
+    )
+  }
+
+  takeBackLayer(): void {
+    this.say(
+      this.looper.undoLayer()
+        ? 'Took back the last layer'
+        : 'Nothing to take back'
+    )
+  }
+
+  /**
+  Clear the loop: the first press asks, a second clears.
+  */
+  clear(): void {
+    if (!this.looper.hasLoop && this.looper.state === 'stopped') {
+      this.say('There is no loop to clear')
+      return
+    }
+
+    if (!this.clearAsked) {
+      this.clearAsked = true
+      this.say('Press \\ again to clear the loop')
+      return
+    }
+
+    this.clearAsked = false
+    this.looper.clear()
+    this.say('Cleared the loop')
+  }
+
+  tempo(steps: number): void {
+    this.looper.setTempo(this.looper.tempo + steps)
+    this.say(`Tempo ${Math.round(this.looper.tempo)}`)
+  }
+
+  tap(): void {
+    const tempo = this.looper.tap()
+    this.say(
+      tempo === undefined
+        ? 'Tap again to set the tempo'
+        : `Tempo ${tempo} from your taps`
+    )
+  }
+
+  toggleClick(): void {
+    this.looper.toggleMetronome()
+    this.say(this.looper.metronome ? 'Click on' : 'Click off')
+  }
+
+  cycleQuantize(): void {
+    const quantize = this.looper.cycleQuantize()
+    this.say(
+      quantize === 'off'
+        ? 'Notes land where you play them'
+        : `Notes snap to ${quantize}`
+    )
+  }
+
+  /**
+  Esc: let go of every note, the loop's too, and stop the loop.
+  */
+  silence(): void {
+    this.releaseKeys()
+    if (this.looper.running) {
+      this.looper.stopKeepingTake()
+    }
+
+    this.engine.silence()
+    this.keepingIn = undefined
+    this.clearAsked = false
+    this.say('Silenced')
+  }
+
+  /**
+  Forget a pending second press, on any other key.
+  */
+  otherKey(): void {
+    this.keepingIn = undefined
+    this.clearAsked = false
+  }
+
+  changed(): void {
+    for (const listener of this.listeners) {
+      listener()
+    }
+  }
+
+  dispose(): void {
+    this.stopListening()
+    this.looper.dispose()
+    if (this.messageTimer !== undefined) {
+      clearTimeout(this.messageTimer)
+    }
+  }
+
+  private setPatch(patch: Patch, source: PatchSource | undefined): void {
+    this.engine.patch = patch
+    this.update({ patch, source })
+  }
+
+  private setArp(arp: ArpSettings): void {
+    this.engine.setArpSettings(arp)
+    this.update({ arp })
+  }
+
+  private update(change: Partial<SynthState>): void {
+    this.stateValue = { ...this.stateValue, ...change }
+    this.onStateChange?.(this.stateValue)
+    this.changed()
+  }
+}
+
+const isRunning = (state: LooperState): boolean => state !== 'stopped'

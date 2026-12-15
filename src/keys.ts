@@ -1,0 +1,147 @@
+import {
+  formatBinding,
+  keyMap,
+  matchesBinding,
+  type ActionKeys,
+  type KeyMap,
+  type SharedAction,
+} from '@gfargo/tsoundkit/keymap'
+import type { KeyName, KeyPress } from '@gfargo/tsoundkit/keys'
+
+/**
+The keys tSynth shares with tPiano, tDrums, tBand and tBass, from
+tSoundKit's key map. What tSynth does differently, on purpose:
+
+- Letters play notes, laid out as in tPiano: A to ' along the middle row
+  for the white keys, W E T Y U O P above for the black ones.
+- Space plays and stops the loop, as in tDrums and tBand. tPiano keeps
+  Space for its sustain pedal; tSynth's arpeggiator hold (R) does that job.
+- Tab moves through the panel's sections, as focus moves between panes in
+  most terminal apps.
+- 9 writes the loop as WAV and MIDI, as in tDrums and tBass.
+- `/` opens the help as well as `?`, as in tPiano, tDrums and tBass.
+- Nothing brings back what was taken back: the looper keeps no redo.
+*/
+export const KEYS = keyMap({
+  record: { label: 'record, close the loop, overdub' },
+  playStop: { label: 'play / stop the loop' },
+  takeBackNote: { label: 'take back the last note' },
+  takeBackLayer: { label: 'take back the last layer' },
+  bringBack: undefined,
+  clear: { label: 'clear the loop (press twice)' },
+  tempoDown: { label: 'tempo down (Shift: 5)' },
+  tempoUp: { label: 'tempo up (Shift: 5)' },
+  tapTempo: { label: 'tap the tempo' },
+  click: { label: 'click on / off' },
+  quantize: { label: 'snap to a grid' },
+  exportMidi: { label: 'export the loop as WAV and MIDI' },
+  help: {
+    keys: [
+      { char: '/', shift: true },
+      { char: '/', shift: false },
+    ],
+    label: 'this help',
+  },
+  silence: { label: 'silence, or close help' },
+  suspend: { label: 'suspend (fg comes back)' },
+  quit: { label: 'quit (keeps patches and loop)' },
+})
+
+/**
+The note keys and their semitones above the bottom C, as in tPiano.
+*/
+export const KEY_OFFSETS: Readonly<Record<string, number>> = {
+  a: 0,
+  w: 1,
+  s: 2,
+  e: 3,
+  d: 4,
+  f: 5,
+  t: 6,
+  g: 7,
+  y: 8,
+  h: 9,
+  u: 10,
+  j: 11,
+  k: 12,
+  o: 13,
+  l: 14,
+  p: 15,
+  ';': 16,
+  "'": 17,
+}
+
+export const NOTE_KEYS = Object.keys(KEY_OFFSETS).join('')
+
+/**
+The MIDI note a key plays with the keys starting from C of `octave`.
+*/
+export const midiForKey = (
+  char: string,
+  octave: number
+): number | undefined => {
+  const offset = KEY_OFFSETS[char]
+  return offset === undefined ? undefined : (octave + 1) * 12 + offset
+}
+
+/**
+The keys only tSynth has.
+*/
+export const APP_CHARS = {
+  octaveDown: 'z',
+  octaveUp: 'x',
+  chord: 'c',
+  arp: 'q',
+  hold: 'r',
+  patch: 'v',
+} as const
+
+const chars = (text: string, shift?: boolean) =>
+  [...text].map((char) => ({ char, shift }))
+
+/**
+The keys only tSynth has, for checking that none lands on a shared one.
+*/
+export const APP_KEYS: Record<string, ActionKeys> = {
+  notes: { keys: chars(NOTE_KEYS), label: 'play a note (Shift: louder)' },
+  octave: { keys: chars('zx'), label: 'octave down / up' },
+  chord: { keys: chars('c'), label: 'chord shape (Shift: back)' },
+  arp: { keys: chars('q'), label: 'arpeggiator on / off' },
+  hold: { keys: chars('r'), label: 'arpeggiator hold' },
+  patch: { keys: chars('v'), label: 'next patch (Shift: back)' },
+  slots: { keys: chars('1234'), label: 'play a kept patch (Shift: keep)' },
+  panel: {
+    keys: [
+      { name: 'tab' },
+      { name: 'up' },
+      { name: 'down' },
+      { name: 'left' },
+      { name: 'right' },
+    ],
+    label: 'pick and change a setting',
+  },
+}
+
+/**
+The shared action a key press stands for, if any.
+*/
+export const sharedAction = (
+  press: KeyPress<KeyName | 'delete'>
+): SharedAction | undefined => {
+  for (const [action, { keys }] of Object.entries(KEYS)) {
+    if (keys.some((binding) => matchesBinding(binding, press))) {
+      return action as SharedAction
+    }
+  }
+
+  return undefined
+}
+
+/**
+How the help writes a shared action's keys: `-`, `Enter`.
+*/
+export const keysFor = (action: keyof KeyMap): string =>
+  (KEYS[action]?.keys ?? []).map((binding) => formatBinding(binding)).join(', ')
+
+export const labelFor = (action: keyof KeyMap): string =>
+  KEYS[action]?.label ?? ''
