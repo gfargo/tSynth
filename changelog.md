@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/gfargo/tSynth/compare/v0.3.0...v0.4.0) (2026-12-15)
+
+
+### 🌟 New Features
+
+* snap a recorded loop to the grid with * ([0a7bf51](https://github.com/gfargo/tSynth/commit/0a7bf51a39d0a1addab03640ddb1dbf17f27d817))
+
 ## [0.3.0](https://github.com/gfargo/tSynth/compare/v0.2.0...v0.3.0) (2026-12-15)
 
 
