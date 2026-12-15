@@ -292,8 +292,11 @@ export const headerParts = (
   const { looper } = machine
   const layers = looper.layerCount
   const parts: Array<HeaderPart | false> = [
-    { text: 'tSynth', bold: true, color: COLORS.brand },
+    // The name makes way for the rest last of all, as tPiano's does.
+    { text: 'tSynth', bold: true, color: COLORS.brand, drop: 0 },
     { text: `${machine.patch.name}${machine.edited ? '*' : ''}`, bold: true },
+    // Before the loop, whose words can run long, so it always shows.
+    machine.muted && { text: 'muted', bold: true, color: COLORS.record },
     loopText(looper),
     layers > 1 && { text: `${layers} layers`, dim: true, drop: 3 },
     { text: `${Math.round(looper.tempo)} BPM` },

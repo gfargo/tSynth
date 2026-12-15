@@ -123,7 +123,8 @@ export class SynthMachine {
           : looper.grid?.nearest(frame, 'beat'),
     }
     engine.onArpNote = ({ midi, velocity, on, off }) => {
-      if (looper.state !== 'armed' && !looper.recordingNow) {
+      // Notes played unheard stay out of the loop, as in tPiano.
+      if (engine.muted || (looper.state !== 'armed' && !looper.recordingNow)) {
         return
       }
 
@@ -213,6 +214,13 @@ export class SynthMachine {
     return notes.length > 1 ? chordName(notes) : undefined
   }
 
+  /**
+  Whether M has turned the sound off.
+  */
+  get muted(): boolean {
+    return this.engine.muted
+  }
+
   get message(): string | undefined {
     return this.messageValue
   }
@@ -272,7 +280,9 @@ export class SynthMachine {
       const frame = this.output.playFrame()
       for (const note of notes) {
         this.engine.noteOn(note, velocity / 127, frame)
-        key.handles.push(this.looper.noteStart(note, velocity))
+        key.handles.push(
+          this.muted ? undefined : this.looper.noteStart(note, velocity)
+        )
       }
     }
 
@@ -554,6 +564,18 @@ export class SynthMachine {
         ? 'Notes land where you play them'
         : `Notes snap to ${quantize}`
     )
+  }
+
+  /**
+  M: turn all the sound off, or back on, as tPiano's M does. The loop
+  keeps time and the keys still show what they play, but nothing is heard
+  and nothing played meanwhile goes into the loop.
+  */
+  toggleMute(): void {
+    const muted = !this.engine.muted
+    this.engine.muted = muted
+    this.looper.setMuted(muted)
+    this.changed()
   }
 
   /**

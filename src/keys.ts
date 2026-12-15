@@ -23,6 +23,7 @@ tSoundKit's key map. What tSynth does differently, on purpose:
   most terminal apps.
 - 9 writes the loop as WAV and MIDI, as in tDrums and tBass.
 - `/` opens the help as well as `?`, as in tPiano, tDrums and tBass.
+- M turns all the sound off and on, as in tPiano.
 - Ctrl+Y brings nothing back yet: tSoundKit's looper, which tSynth plays
   on, can take notes and layers back but has no bring-back. tPiano's
   Ctrl+Y works on its own looper.
@@ -107,6 +108,7 @@ export const APP_CHARS = {
   arp: 'q',
   hold: 'r',
   patch: 'v',
+  mute: 'm',
 } as const
 
 const chars = (text: string, shift?: boolean) =>
@@ -125,6 +127,7 @@ export const APP_KEYS: Record<string, ActionKeys> = {
   arp: { keys: chars('q'), label: 'arpeggiator on / off' },
   hold: { keys: chars('r'), label: 'arpeggiator hold' },
   patch: { keys: chars('v'), label: 'next patch (Shift: back)' },
+  mute: { keys: chars('m'), label: 'mute on / off' },
   slots: { keys: chars('1234'), label: 'play a kept patch (Shift: keep)' },
   panel: {
     keys: [

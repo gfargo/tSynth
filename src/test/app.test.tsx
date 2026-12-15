@@ -141,3 +141,44 @@ test('the footer fits the window', (t) => {
 
   t.regex(footerText(true, 80), /Esc closes help/v)
 })
+
+test('the header says muted, even in the smallest window', async (t) => {
+  const { machine } = makeMachine()
+  t.false(
+    headerParts(machine, 'native', undefined).some(
+      (part) => part.text === 'muted'
+    )
+  )
+  machine.toggleMute()
+  for (const width of [38, 78]) {
+    const narrow = fitParts(
+      headerParts(machine, 'estimated', 'Sync: following tpiano'),
+      width
+    ).map((part) => part.text)
+    t.true(narrow.includes('muted'), String(width))
+    t.true(narrow.join('  ').length <= width)
+  }
+
+  // Waiting to record, the loop's words run past a narrow window, but
+  // muted comes before them.
+  machine.record()
+  const armed = fitParts(headerParts(machine, 'native', undefined), 38)
+  t.true(
+    armed
+      .map((part) => part.text)
+      .join('  ')
+      .slice(0, 38)
+      .includes('muted')
+  )
+  machine.record()
+
+  const app = render(<App machine={machine} />)
+  await delay(20)
+  t.regex(strip(app.lastFrame()).split('\n', 1)[0] ?? '', /muted/v)
+  app.stdin.write('m')
+  await delay(20)
+  t.false(machine.muted)
+  t.notRegex(strip(app.lastFrame()).split('\n', 1)[0] ?? '', /muted/v)
+  app.unmount()
+  machine.dispose()
+})

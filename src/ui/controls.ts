@@ -239,6 +239,11 @@ export class Controls {
         break
       }
 
+      case APP_CHARS.mute: {
+        machine.toggleMute()
+        break
+      }
+
       default: {
         break
       }

@@ -85,6 +85,11 @@ export class SynthEngine implements LoopEngine {
   How loud the arpeggiator plays its notes, 0 to 1.
   */
   arpVelocity = 0.8
+  /**
+  Whether the sound is off. Notes, the arpeggiator and the loop carry on
+  behind it, unheard.
+  */
+  muted = false
   private arpOn = false
   /**
   The frame of the arpeggiator's next step, once it's running.
@@ -290,6 +295,10 @@ export class SynthEngine implements LoopEngine {
     this.mixClicks(from, to)
     this.frame = to
     const out = new Float32Array(frames * CHANNELS)
+    if (this.muted) {
+      return out
+    }
+
     for (let index = 0; index < frames; index++) {
       out[index * 2] = left[index]!
       out[index * 2 + 1] = right[index]!
