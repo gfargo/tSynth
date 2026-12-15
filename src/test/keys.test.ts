@@ -1,5 +1,5 @@
 import test from 'ava'
-import { keyClashes } from '@gfargo/tsoundkit/keymap'
+import { keyClashes, unexpectedKeyDifferences } from '@gfargo/tsoundkit/keymap'
 import { APP_KEYS, KEYS, midiForKey, sharedAction } from '../keys.js'
 import { HELP_SECTIONS, helpTextLine } from '../ui/help.js'
 
@@ -9,8 +9,38 @@ const press = (
   shift = false
 ) => ({ char, name, shift, ctrl: false, meta: false, type: undefined })
 
-test('no tSynth key lands on a shared key', (t) => {
+test('tSynth differs from the shared keys only where tSoundKit expects', (t) => {
+  t.deepEqual(unexpectedKeyDifferences('tsynth', KEYS, APP_KEYS), [])
+})
+
+// Also checks tSynth's own keys against each other and against its own
+// shared map, such as the plain / that opens the help.
+test('no tSynth key lands on another of its keys', (t) => {
   t.deepEqual(keyClashes({ ...KEYS, ...APP_KEYS }), [])
+})
+
+test('Ctrl+Y brings back, beside Backspace in the help', (t) => {
+  t.is(
+    sharedAction({
+      char: 'y',
+      name: undefined,
+      shift: false,
+      ctrl: true,
+      meta: false,
+      type: undefined,
+    }),
+    'bringBack'
+  )
+  t.is(sharedAction(press('y')), undefined)
+  const loop = HELP_SECTIONS.find(([title]) => title === 'Loop')?.[1] ?? []
+  const keys = loop.map(([key]) => key)
+  t.is(keys.indexOf('Ctrl+Y'), keys.indexOf('Backspace') + 2)
+  t.true(
+    loop.some(
+      ([key, what]) =>
+        key === 'Ctrl+Y' && what === 'bring back what was taken back'
+    )
+  )
 })
 
 test('the note keys play from C, as in tPiano', (t) => {

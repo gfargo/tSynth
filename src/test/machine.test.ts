@@ -288,3 +288,89 @@ test('notes played while muted stay out of the loop', (t) => {
   t.deepEqual(notes, [60])
   machine.dispose()
 })
+
+const recordLoop = (made: ReturnType<typeof makeMachine>) => {
+  const { machine, output } = made
+  machine.record()
+  output.advance(0.1)
+  machine.keyDown('a')
+  output.advance(0.2)
+  machine.keyUp('a')
+  output.advance(0.2)
+  machine.keyDown('d')
+  output.advance(0.2)
+  machine.keyUp('d')
+  output.advance(1)
+  machine.record()
+}
+
+const loopNotes = (machine: ReturnType<typeof makeMachine>['machine']) =>
+  (machine.looper.kept()?.layers.flat() ?? [])
+    .map((note) => note.midi)
+    .toSorted((a, b) => a - b)
+
+test('Ctrl+Y brings back a note taken back, where it was', (t) => {
+  const made = makeMachine()
+  const { machine } = made
+  recordLoop(made)
+  t.deepEqual(loopNotes(machine), [60, 64])
+  const before = machine.looper.kept()!.layers.flat()
+  machine.takeBackNote()
+  t.deepEqual(loopNotes(machine), [60])
+  t.is(machine.looper.canBringBack, 1)
+  machine.bringBack()
+  t.is(machine.message, 'Brought back E4')
+  t.deepEqual(machine.looper.kept()!.layers.flat(), before)
+  machine.bringBack()
+  t.is(machine.message, 'Nothing to bring back')
+  machine.dispose()
+})
+
+test('Ctrl+Y brings back a layer taken back', (t) => {
+  const made = makeMachine()
+  const { machine, output } = made
+  recordLoop(made)
+  output.advance(0.1)
+  machine.keyDown('g')
+  output.advance(0.2)
+  machine.keyUp('g')
+  machine.record()
+  t.is(machine.looper.kept()!.layers.length, 2)
+  machine.takeBackLayer()
+  t.is(machine.looper.kept()!.layers.length, 1)
+  t.deepEqual(loopNotes(machine), [60, 64])
+  machine.bringBack()
+  t.is(machine.message, 'Brought back a layer')
+  t.is(machine.looper.kept()!.layers.length, 2)
+  t.deepEqual(loopNotes(machine), [60, 64, 67])
+  machine.dispose()
+})
+
+test('with nothing taken back, Ctrl+Y says so', (t) => {
+  const made = makeMachine()
+  const { machine } = made
+  machine.bringBack()
+  t.is(machine.message, 'Nothing to bring back')
+  recordLoop(made)
+  machine.bringBack()
+  t.is(machine.message, 'Nothing to bring back')
+  t.deepEqual(loopNotes(machine), [60, 64])
+  machine.dispose()
+})
+
+test('a new note recorded after a take-back leaves nothing to bring back', (t) => {
+  const made = makeMachine()
+  const { machine, output } = made
+  recordLoop(made)
+  machine.takeBackNote()
+  t.is(machine.looper.state, 'overdub')
+  t.is(machine.looper.canBringBack, 1)
+  output.advance(0.1)
+  machine.keyDown('g')
+  output.advance(0.2)
+  machine.keyUp('g')
+  t.is(machine.looper.canBringBack, 0)
+  machine.bringBack()
+  t.is(machine.message, 'Nothing to bring back')
+  machine.dispose()
+})

@@ -24,16 +24,13 @@ tSoundKit's key map. What tSynth does differently, on purpose:
 - 9 writes the loop as WAV and MIDI, as in tDrums and tBass.
 - `/` opens the help as well as `?`, as in tPiano, tDrums and tBass.
 - M turns all the sound off and on, as in tPiano.
-- Ctrl+Y brings nothing back yet: tSoundKit's looper, which tSynth plays
-  on, can take notes and layers back but has no bring-back. tPiano's
-  Ctrl+Y works on its own looper.
 */
 export const KEYS = keyMap({
   record: { label: 'record, close the loop, overdub' },
   playStop: { label: 'play / stop the loop' },
   takeBackNote: { label: 'take back the last note' },
   takeBackLayer: { label: 'take back the last layer' },
-  bringBack: undefined,
+  bringBack: { label: 'bring back what was taken back' },
   clear: { label: 'clear the loop (press twice)' },
   tempoDown: { label: 'tempo down (Shift: 5)' },
   tempoUp: { label: 'tempo up (Shift: 5)' },
