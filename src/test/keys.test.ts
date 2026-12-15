@@ -98,3 +98,16 @@ test('M mutes, as in tPiano, and the help says so', (t) => {
   const app = HELP_SECTIONS.find(([title]) => title === 'App')?.[1] ?? []
   t.true(app.some(([key, what]) => key === 'M' && what === 'mute on / off'))
 })
+
+test('* snaps the loop and 8 picks the grid, and the help says which', (t) => {
+  t.is(sharedAction(press('8')), 'quantize')
+  t.is(sharedAction(press('8', undefined, true)), 'snapLoop')
+  const loop = new Map(
+    HELP_SECTIONS.find(([title]) => title === 'Loop')![1].map(([key, what]) => [
+      what,
+      key,
+    ])
+  )
+  t.is(loop.get('grid for new notes'), '8')
+  t.is(loop.get('snap the loop to the grid'), '*')
+})

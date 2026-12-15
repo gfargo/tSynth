@@ -374,3 +374,64 @@ test('a new note recorded after a take-back leaves nothing to bring back', (t) =
   t.is(machine.message, 'Nothing to bring back')
   machine.dispose()
 })
+
+/**
+Records a loop with the grid off, two notes off the 1/4 grid, then turns the
+grid on at 1/4.
+*/
+const recordLoose = (made: ReturnType<typeof makeMachine>) => {
+  recordLoop(made)
+  made.machine.cycleQuantize()
+  return made.machine.looper.quantize
+}
+
+const loopTicks = (machine: ReturnType<typeof makeMachine>['machine']) =>
+  (machine.looper.kept()?.layers.flat() ?? [])
+    .map((note) => note.tick)
+    .toSorted((a, b) => a - b)
+
+test('* snaps the notes already in the loop, and Backspace puts them back', (t) => {
+  const made = makeMachine()
+  const { machine } = made
+  t.is(recordLoose(made), '1/4')
+  const before = loopTicks(machine)
+  t.true(before.some((tick) => tick % 96 !== 0))
+  machine.snapLoop()
+  t.regex(
+    machine.message ?? '',
+    /^Snapped [12] notes? to 1\/4; Backspace puts them back$/v
+  )
+  t.true(loopTicks(machine).every((tick) => tick % 96 === 0))
+  t.deepEqual(loopNotes(machine), [60, 64])
+  machine.snapLoop()
+  t.is(machine.message, 'Every note is on the 1/4 grid already')
+  machine.takeBackNote()
+  t.regex(
+    machine.message ?? '',
+    /^Put [12] notes? back where you played them$/v
+  )
+  t.deepEqual(loopTicks(machine), before)
+  machine.bringBack()
+  t.regex(machine.message ?? '', /^Snapped [12] notes? again$/v)
+  t.true(loopTicks(machine).every((tick) => tick % 96 === 0))
+  machine.dispose()
+})
+
+test('* says what to do with the grid off or no loop yet', (t) => {
+  const made = makeMachine()
+  const { machine } = made
+  machine.snapLoop()
+  t.is(machine.message, 'Nothing to snap yet')
+  recordLoop(made)
+  machine.snapLoop()
+  t.is(machine.message, 'Pick a grid with 8 first, then * snaps the loop to it')
+  machine.dispose()
+})
+
+test('with take-backs off, * snaps without offering Backspace', (t) => {
+  const made = makeMachine(defaultState(), { undo: 0 })
+  t.is(recordLoose(made), '1/4')
+  made.machine.snapLoop()
+  t.regex(made.machine.message ?? '', /^Snapped [12] notes? to 1\/4$/v)
+  made.machine.dispose()
+})

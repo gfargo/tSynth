@@ -36,7 +36,8 @@ export const KEYS = keyMap({
   tempoUp: { label: 'tempo up (Shift: 5)' },
   tapTempo: { label: 'tap the tempo' },
   click: { label: 'click on / off' },
-  quantize: { label: 'snap to a grid' },
+  quantize: { label: 'grid for new notes' },
+  snapLoop: { label: 'snap the loop to the grid' },
   exportMidi: { label: 'export the loop as WAV and MIDI' },
   help: {
     keys: [
