@@ -60,6 +60,7 @@ export const HELP_SECTIONS: ReadonlyArray<
       shared('tapTempo'),
       shared('click'),
       shared('quantize'),
+      shared('snapLoop'),
     ],
   ],
   [

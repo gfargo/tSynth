@@ -308,6 +308,11 @@ export class Controls {
         break
       }
 
+      case 'snapLoop': {
+        machine.snapLoop()
+        break
+      }
+
       case 'exportMidi': {
         this.export()
         break

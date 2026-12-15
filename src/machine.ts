@@ -63,6 +63,12 @@ type HeldKey = {
   loud: boolean
 }
 
+/**
+How many notes, said in a message: 1 note, 3 notes.
+*/
+const notesText = (count: number): string =>
+  count === 1 ? '1 note' : `${count} notes`
+
 const wrap = (value: number, size: number): number =>
   ((value % size) + size) % size
 
@@ -501,7 +507,13 @@ export class SynthMachine {
   }
 
   takeBackNote(): void {
-    const { result } = this.looper.undoNote()
+    const undone = this.looper.undoNote()
+    const { result } = undone
+    if (undone.result === 'unsnapped') {
+      this.say(`Put ${notesText(undone.moved)} back where you played them`)
+      return
+    }
+
     this.say(
       result === 'undone'
         ? 'Took back the last note'
@@ -530,7 +542,9 @@ export class SynthMachine {
         ? `Brought back ${noteName(back.note.midi)}`
         : back.result === 'layer'
           ? 'Brought back a layer'
-          : 'Nothing to bring back'
+          : back.result === 'snapped'
+            ? `Snapped ${notesText(back.moved)} again`
+            : 'Nothing to bring back'
     )
   }
 
@@ -580,6 +594,39 @@ export class SynthMachine {
         ? 'Notes land where you play them'
         : `Notes snap to ${quantize}`
     )
+  }
+
+  /**
+  Shift+8 (*) snaps the notes already in the loop to the grid 8 picked, as
+  if they'd been played on it. Backspace puts them back.
+  */
+  snapLoop(): void {
+    const snapped = this.looper.snapLoop()
+    switch (snapped.result) {
+      case 'snapped': {
+        const undo =
+          this.looper.undoNotes > 0 ? '; Backspace puts them back' : ''
+        this.say(
+          `Snapped ${notesText(snapped.moved)} to ${snapped.quantize}${undo}`
+        )
+        break
+      }
+
+      case 'on-grid': {
+        this.say(`Every note is on the ${this.looper.quantize} grid already`)
+        break
+      }
+
+      case 'grid-off': {
+        this.say('Pick a grid with 8 first, then * snaps the loop to it')
+        break
+      }
+
+      case 'no-loop': {
+        this.say('Nothing to snap yet')
+        break
+      }
+    }
   }
 
   /**

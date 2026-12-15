@@ -59,7 +59,8 @@ Notes sit on the middle letter row, laid out like a piano as in tPiano: `A` is C
 | `Ctrl+Y`                                    | Bring back what was taken back                          |
 | `\`                                         | Clear the loop (press twice)                            |
 | `-` `=` (`Shift`: ±5) / `0`                 | Tempo down, up / tap the tempo                          |
-| `5` / `8`                                   | Click on or off / snap notes to a grid                  |
+| `5` / `8`                                   | Click on or off / grid for the notes you record next    |
+| `*` (`Shift`+`8`)                           | Snap the notes already in the loop to that grid         |
 | `M`                                         | Mute all sound, or bring it back                        |
 | `9`                                         | Export the loop as WAV and MIDI                         |
 | `?` (or `/`)                                | Show or hide the help                                   |
@@ -67,7 +68,7 @@ Notes sit on the middle letter row, laid out like a piano as in tPiano: `A` is C
 | `Ctrl+Z`                                    | Suspend to the shell (`fg` brings it back)              |
 | `Ctrl+C`                                    | Quit (your patches and loop are saved)                  |
 
-The keys tSynth shares with [tPiano](https://github.com/gfargo/tPiano), [tDrums](https://github.com/gfargo/tDrums), [tBass](https://github.com/gfargo/tBass) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Enter`, `Space`, `Backspace`, `Ctrl+Y`, `-` `=`, `0`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `5` turns the click on and off everywhere but tDrums, which uses `B`; `8` snaps to a grid as in tPiano and tBand, while tDrums and tBass have no snap; `9` writes WAV and MIDI as in tPiano, tDrums and tBass, while tBand saves MIDI from its Song screen; `/` opens the help too, as in tPiano, tDrums and tBass; `[` `]` change the octave as in tPiano, tBand and tBass; and `M` mutes all sound as in tPiano. While muted the header says `muted`, the loop keeps time and the keys still light up, but nothing is heard and nothing you play goes into the loop until `M` brings the sound back.
+The keys tSynth shares with [tPiano](https://github.com/gfargo/tPiano), [tDrums](https://github.com/gfargo/tDrums), [tBass](https://github.com/gfargo/tBass) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Enter`, `Space`, `Backspace`, `Ctrl+Y`, `-` `=`, `0`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `5` turns the click on and off everywhere but tDrums, which uses `B`; `8` picks a grid for new notes and `*` snaps the loop to it, as in tPiano and tBand, while tDrums and tBass have no snap; `9` writes WAV and MIDI as in tPiano, tDrums and tBass, while tBand saves MIDI from its Song screen; `/` opens the help too, as in tPiano, tDrums and tBass; `[` `]` change the octave as in tPiano, tBand and tBass; and `M` mutes all sound as in tPiano. While muted the header says `muted`, the loop keeps time and the keys still light up, but nothing is heard and nothing you play goes into the loop until `M` brings the sound back.
 
 ### Patches and the panel
 
@@ -106,7 +107,7 @@ Press `Enter`, and recording starts from your first note. Press `Enter` again to
 
 ![Overdubbing on a two-bar loop with the Pluck patch](media/tsynth-loop.svg)
 
-The loop is saved as you go, and opens, stopped, the next time you start tSynth: `Space` plays it. `--fresh` starts without it, and it stays kept until you record a new one. `8` snaps the notes you record to a grid, and `5` turns the click on.
+The loop is saved as you go, and opens, stopped, the next time you start tSynth: `Space` plays it. `--fresh` starts without it, and it stays kept until you record a new one. `8` picks a grid the notes you record next snap to, and `5` turns the click on. Changing the grid leaves notes already recorded where they are; `*` (`Shift`+`8`) snaps those to the grid too, keeping their lengths, as if you'd played them on it. `Backspace` puts them back where you played them, and `Ctrl+Y` snaps them again.
 
 Press `?` at any time for the full list of keys. tSynth needs at least 40×18; anything smaller shows a note asking for more room while the sound keeps playing.
 
