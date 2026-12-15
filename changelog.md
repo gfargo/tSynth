@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/gfargo/tSynth/compare/v0.2.0...v0.3.0) (2026-12-15)
+
+
+### 🌟 New Features
+
+* Ctrl+Y brings back what Backspace took back ([2728d43](https://github.com/gfargo/tSynth/commit/2728d439a05617460d8a579b87c9aa24bf00b304))
+* M mutes the sound, like tPiano ([d278976](https://github.com/gfargo/tSynth/commit/d278976c047b245bb920ca2d314c61b7db79efcc))
+
 ## [0.2.0](https://github.com/gfargo/tSynth/compare/v0.1.1...v0.2.0) (2026-12-15)
 
 
