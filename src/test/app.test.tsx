@@ -312,11 +312,13 @@ test('the countdown fits in what the rest of the header leaves', (t) => {
     const parts = headerParts(machine, 'native', sync, width)
     // Down to "▶ in 4" in a narrow window, and it stays.
     t.true(counts(fitParts(parts, width)), String(width))
+  }
+
+  for (const width of [78, 120]) {
+    const parts = headerParts(machine, 'native', sync, width)
     // Where the rest fit, nothing else makes way for it.
-    if (width >= 78) {
-      t.deepEqual(fitParts(parts, width), parts, String(width))
-      t.true(parts.map((part) => part.text).join('  ').length <= width)
-    }
+    t.deepEqual(fitParts(parts, width), parts, String(width))
+    t.true(parts.map((part) => part.text).join('  ').length <= width)
   }
 
   t.true(
