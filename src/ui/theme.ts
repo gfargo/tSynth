@@ -10,4 +10,8 @@ export const COLORS = {
   bar: 'blue',
   held: 'cyanBright',
   sounding: 'blueBright',
+  /**
+  The wait for the shared bar, yellow as in every app.
+  */
+  wait: 'yellow',
 } as const
