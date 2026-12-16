@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.0](https://github.com/gfargo/tSynth/compare/v0.4.0...v0.5.0) (2026-12-16)
+
+
+### 🌟 New Features
+
+* count down the beats while play waits for the next bar ([a593397](https://github.com/gfargo/tSynth/commit/a5933975b088d4ce8f580f7370208058c865d3a3))
+* count down the beats while play waits for the next bar ([1b6351e](https://github.com/gfargo/tSynth/commit/1b6351ec35a571bb81d1a7b7a2eec0fa542ea3be))
+
+
+### 🎨 Styles
+
+* format with prettier ([23076db](https://github.com/gfargo/tSynth/commit/23076db4b73e5af3c70b6bc31e93b27db6be434b))
+* satisfy xo ([0792d67](https://github.com/gfargo/tSynth/commit/0792d6785ae279ef5b2cd0661fad155865777aef))
+
 ## [0.4.0](https://github.com/gfargo/tSynth/compare/v0.3.0...v0.4.0) (2026-12-15)
 
 
