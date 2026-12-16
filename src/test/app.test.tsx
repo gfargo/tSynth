@@ -1,14 +1,18 @@
 import test from 'ava'
 import { render } from 'ink-testing-library'
 import React from 'react'
+import type { LoopGrid } from '@gfargo/tsoundkit/looper'
+import type { SynthMachine } from '../machine.js'
 import App, {
   fitParts,
   footerText,
   headerParts,
+  type HeaderPart,
   loopText,
+  loopWait,
   playParts,
 } from '../ui/app.js'
-import { makeMachine } from './helpers.js'
+import { type FakeOutput, makeMachine, RATE } from './helpers.js'
 
 /**
 The frame's text without its colours and styles.
@@ -192,6 +196,156 @@ test('the help lists Ctrl+Y below the take-back keys', async (t) => {
   const frame = strip(app.lastFrame())
   t.regex(frame, /Ctrl\+Y\s+bring back what was taken back/v)
   t.true(frame.indexOf('Ctrl+Y') > frame.indexOf('take back the last layer'))
+  app.unmount()
+  machine.dispose()
+})
+
+/**
+At 96 BPM, a beat is 5000 frames and a bar 20 000.
+*/
+const BEAT = (RATE * 60) / 96
+const BAR = 4 * BEAT
+
+/**
+A shared beat grid at the looper's 96 BPM, its bars every 20 000 frames
+from frame 0, as `--sync` gives the looper.
+*/
+const fakeGrid: LoopGrid = {
+  beatsPerBar: 4,
+  barAfter: (frame, lead) => Math.ceil((frame + lead * RATE) / BAR) * BAR,
+  nearest(frame, unit) {
+    const length = unit === 'bar' ? BAR : BEAT
+    return Math.round(frame / length) * length
+  },
+}
+
+/**
+Record a one-bar loop and stop it, then move on to `frame`.
+*/
+const loopThenWait = (
+  machine: SynthMachine,
+  output: FakeOutput,
+  frame: number
+): void => {
+  machine.record()
+  machine.keyDown('a')
+  output.advance(0.5)
+  machine.keyUp('a')
+  machine.record()
+  machine.record()
+  machine.playStop()
+  output.advance((frame - machine.engine.frame) / RATE)
+}
+
+const loopWords = (machine: SynthMachine): string =>
+  loopText(machine.looper, { wait: loopWait(machine) }).text
+
+test('in sync, Space counts down the beats to the shared bar', (t) => {
+  const { machine, output } = makeMachine()
+  loopThenWait(machine, output, BAR + 100)
+  machine.looper.grid = fakeGrid
+  machine.playStop()
+  // The next bar is at frame 40 000, 3.98 beats away.
+  t.is(machine.looper.frameAt(0), 2 * BAR)
+  t.is(loopWords(machine), '▶ starts on the next bar, in 4 beats')
+  output.advance(BEAT / RATE)
+  t.is(loopWords(machine), '▶ starts on the next bar, in 3 beats')
+  output.advance((2 * BAR - 100 - machine.engine.frame) / RATE)
+  t.is(loopWords(machine), '▶ starts on the next bar, in 1 beat')
+  t.like(loopText(machine.looper, { wait: loopWait(machine), room: 10 }), {
+    text: '▶ in 1',
+    color: 'yellow',
+  })
+  // From the downbeat on, where the loop is, as before.
+  output.advance(100 / RATE)
+  t.is(loopWait(machine), undefined)
+  t.is(loopWords(machine), '▶ 1.1 of 1 bar')
+  machine.dispose()
+})
+
+test('in sync, Enter over a loop counts down to the overdub', (t) => {
+  const { machine, output } = makeMachine()
+  loopThenWait(machine, output, BAR + 100)
+  machine.looper.grid = fakeGrid
+  machine.record()
+  t.is(loopWords(machine), '● overdub starts on the next bar, in 4 beats')
+  output.advance((2 * BAR - machine.engine.frame) / RATE)
+  t.regex(loopWords(machine), /^● 1\.1 of 1 bar overdub$/v)
+  machine.dispose()
+})
+
+test('in sync, the count-in to record reads as before', (t) => {
+  const { machine, output } = makeMachine()
+  output.advance((BAR + 100) / RATE)
+  machine.looper.grid = fakeGrid
+  machine.record()
+  t.is(loopWait(machine), undefined)
+  t.is(loopWords(machine), '● REC on your first note')
+  machine.dispose()
+})
+
+test('on its own beat, Space never shows a wait', (t) => {
+  const { machine, output } = makeMachine()
+  loopThenWait(machine, output, BAR + 100)
+  machine.playStop()
+  // The loop starts 10 ms on: not heard yet, but no wait to show.
+  t.true(machine.looper.tickAt(machine.looper.heard) < 0)
+  t.is(loopWait(machine), undefined)
+  t.regex(loopWords(machine), /^▶ \d\.\d of 1 bar$/v)
+  t.false(
+    headerParts(machine, 'native', undefined, 80).some((part) =>
+      part.text.includes('in 1')
+    )
+  )
+  machine.dispose()
+})
+
+test('the countdown fits in what the rest of the header leaves', (t) => {
+  const { machine, output } = makeMachine()
+  loopThenWait(machine, output, BAR + 100)
+  machine.looper.grid = fakeGrid
+  machine.playStop()
+  const sync = 'Sync: following tdrums'
+  const counts = (parts: readonly HeaderPart[]) =>
+    parts.some((part) => /^▶ .*\bin 4\b/v.test(part.text))
+  for (const width of [38, 60, 78, 120]) {
+    const parts = headerParts(machine, 'native', sync, width)
+    // Down to "▶ in 4" in a narrow window, and it stays.
+    t.true(counts(fitParts(parts, width)), String(width))
+  }
+
+  for (const width of [78, 120]) {
+    const parts = headerParts(machine, 'native', sync, width)
+    // Where the rest fit, nothing else makes way for it.
+    t.deepEqual(fitParts(parts, width), parts, String(width))
+    t.true(parts.map((part) => part.text).join('  ').length <= width)
+  }
+
+  t.true(
+    headerParts(machine, 'native', sync, 78).some(
+      (part) => part.text === '▶ starts in 4 beats'
+    )
+  )
+
+  machine.dispose()
+})
+
+test('the screen counts down as the beats go by', async (t) => {
+  const { machine, output } = makeMachine()
+  loopThenWait(machine, output, BAR + 100)
+  machine.looper.grid = fakeGrid
+  machine.playStop()
+  const app = render(<App machine={machine} />)
+  await delay(20)
+  const header = () => strip(app.lastFrame()).split('\n', 1)[0] ?? ''
+  t.regex(header(), /▶ starts on the next bar, in 4 beats/v)
+  output.advance(BEAT / RATE)
+  await delay(100)
+  t.regex(header(), /▶ starts on the next bar, in 3 beats/v)
+  output.advance((2 * BAR - machine.engine.frame) / RATE)
+  await delay(100)
+  t.regex(header(), /▶ 1\.1 of 1 bar/v)
+  t.notRegex(header(), /starts/v)
   app.unmount()
   machine.dispose()
 })

@@ -9,6 +9,7 @@ import React, {
 import { Box, Text } from '@gfargo/tsoundkit/ink'
 import { noteName } from '@gfargo/tsoundkit/instrument'
 import type { Looper } from '@gfargo/tsoundkit/looper'
+import { barWait, type BarWait } from '@gfargo/tsoundkit/sync'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
 import type { SynthMachine } from '../machine.js'
 import { arpText } from '../panel.js'
@@ -50,7 +51,9 @@ export type AppProps = {
 
 /**
 Redraws on every change the machine reports, and while anything plays,
-a few times a second, for the playhead and the notes sounding.
+a few times a second, for the playhead and the notes sounding. While the
+loop waits for the shared bar it is running too, so the beats counted down
+to it redraw as they change.
 */
 const useMachine = (machine: SynthMachine): void => {
   const [, redraw] = useReducer((version: number) => version + 1, 0)
@@ -241,9 +244,42 @@ export type HeaderPart = {
 const PART_GAP = '  '
 
 /**
-Where the loop is, in a few words.
+With `--sync`, Space (or Enter over a loop) starts the loop on the shared
+beat's next bar, which can be a whole bar away. Until that bar is heard:
+when it is and the time now, in seconds on the engine's clock, and the
+tempo, to count down the beats. Undefined once the bar is heard, and always
+on tSynth's own beat, where the loop starts at once.
 */
-export const loopText = (looper: Looper): HeaderPart => {
+export const loopWait = (machine: SynthMachine): BarWait | undefined => {
+  const { looper, engine } = machine
+  if (
+    looper.grid === undefined ||
+    (looper.state !== 'playing' && looper.state !== 'overdub')
+  ) {
+    return undefined
+  }
+
+  const { heard } = looper
+  if (looper.tickAt(heard) >= 0) {
+    return undefined
+  }
+
+  return {
+    startsAt: looper.frameAt(0) / engine.sampleRate,
+    now: heard / engine.sampleRate,
+    tempo: looper.tempo,
+  }
+}
+
+/**
+Where the loop is, in a few words. While it waits for the shared bar
+(`wait`, from `loopWait`), the beats until it starts instead, in at most
+`room` columns.
+*/
+export const loopText = (
+  looper: Looper,
+  { wait, room = Infinity }: { wait?: BarWait; room?: number } = {}
+): HeaderPart => {
   switch (looper.state) {
     case 'stopped': {
       return looper.hasLoop
@@ -269,6 +305,15 @@ export const loopText = (looper: Looper): HeaderPart => {
 
     case 'playing':
     case 'overdub': {
+      const label = looper.state === 'playing' ? '▶ ' : '● overdub '
+      const waiting =
+        wait === undefined
+          ? undefined
+          : barWait({ ...wait, room: room - label.length })
+      if (waiting !== undefined) {
+        return { text: `${label}${waiting}`, bold: true, color: COLORS.wait }
+      }
+
       const { bar, beat } = looper.beatAt()
       const where = `${bar}.${beat} of ${barsText(looper.bars)}`
       return looper.state === 'playing'
@@ -282,22 +327,37 @@ const barsText = (bars: number): string =>
   `${bars} ${bars === 1 ? 'bar' : 'bars'}`
 
 /**
-The header's parts, in order.
+How many columns `parts` take, side by side.
+*/
+const partsLength = (parts: readonly HeaderPart[]): number => {
+  let total = PART_GAP.length * Math.max(0, parts.length - 1)
+  for (const part of parts) {
+    total += [...part.text].length
+  }
+
+  return total
+}
+
+/**
+The header's parts, in order, for a header `width` columns wide.
 */
 export const headerParts = (
   machine: SynthMachine,
   keyRelease: string,
-  sync: string | undefined
+  sync: string | undefined,
+  width = Infinity
 ): HeaderPart[] => {
   const { looper } = machine
   const layers = looper.layerCount
+  const wait = loopWait(machine)
+  const loop = loopText(looper, { wait })
   const parts: Array<HeaderPart | false> = [
     // The name makes way for the rest last of all, as tPiano's does.
     { text: 'tSynth', bold: true, color: COLORS.brand, drop: 0 },
     { text: `${machine.patch.name}${machine.edited ? '*' : ''}`, bold: true },
     // Before the loop, whose words can run long, so it always shows.
     machine.muted && { text: 'muted', bold: true, color: COLORS.record },
-    loopText(looper),
+    loop,
     layers > 1 && { text: `${layers} layers`, dim: true, drop: 3 },
     { text: `${Math.round(looper.tempo)} BPM` },
     looper.metronome && { text: 'click', color: COLORS.accent, drop: 2 },
@@ -312,7 +372,16 @@ export const headerParts = (
       drop: 5,
     },
   ]
-  return parts.filter((part) => part !== false)
+  const shown = parts.filter((part) => part !== false)
+  if (wait === undefined) {
+    return shown
+  }
+
+  // The countdown takes the room the rest leave, so nothing else comes or
+  // goes while it counts.
+  const room = width - partsLength(shown) + [...loop.text].length
+  const counted = loopText(looper, { wait, room })
+  return shown.map((part) => (part === loop ? counted : part))
 }
 
 /**
@@ -324,16 +393,7 @@ export const fitParts = (
   width: number
 ): HeaderPart[] => {
   let shown = [...parts]
-  const length = (list: readonly HeaderPart[]) => {
-    let total = PART_GAP.length * Math.max(0, list.length - 1)
-    for (const part of list) {
-      total += [...part.text].length
-    }
-
-    return total
-  }
-
-  while (length(shown) > width) {
+  while (partsLength(shown) > width) {
     let worst: HeaderPart | undefined
     for (const part of shown) {
       if (part.drop !== undefined && part.drop >= (worst?.drop ?? 0)) {
@@ -363,7 +423,7 @@ function Header({
   readonly syncText: ((room: number) => string) | undefined
 }) {
   const sync = syncText?.(Math.max(12, inner / 3))
-  const parts = fitParts(headerParts(machine, keyRelease, sync), inner)
+  const parts = fitParts(headerParts(machine, keyRelease, sync, inner), inner)
   return (
     <Text wrap="truncate-end">
       {parts.map((part, index) => (

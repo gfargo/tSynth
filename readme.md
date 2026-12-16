@@ -172,7 +172,7 @@ tdrums --sync   # in one terminal
 tsynth --sync   # in another
 ```
 
-The first app you start leads and the others follow its tempo. The loop and the arpeggiator start on the next bar of the shared beat, and a tempo change in any app reaches all of them. The line at the bottom says how the link stands, such as `Sync: following tdrums`. The apps link on the same computer, for the same user.
+The first app you start leads and the others follow its tempo. The loop and the arpeggiator start on the next bar of the shared beat, and a tempo change in any app reaches all of them. Until the loop's first bar, the top line counts down the beats to it, such as `▶ starts on the next bar, in 3 beats`. The same line says how the link stands, such as `Sync: following tdrums`. The apps link on the same computer, for the same user.
 
 ## Key releases and your terminal
 
