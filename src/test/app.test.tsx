@@ -293,8 +293,8 @@ test('on its own beat, Space never shows a wait', (t) => {
   t.is(loopWait(machine), undefined)
   t.regex(loopWords(machine), /^▶ \d\.\d of 1 bar$/v)
   t.false(
-    headerParts(machine, 'native', undefined, 80).some(
-      (part) => part.text.includes('in 1')
+    headerParts(machine, 'native', undefined, 80).some((part) =>
+      part.text.includes('in 1')
     )
   )
   machine.dispose()
