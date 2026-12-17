@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.3](https://github.com/gfargo/tSynth/compare/v0.5.2...v0.5.3) (2026-12-17)
+
+
+### 🐞 Bug Fixes
+
+* word settings and flag errors the same way as the other apps ([938c4d0](https://github.com/gfargo/tSynth/commit/938c4d0b2f61df317102c0b17dc3757c3334f3dd))
+
 ## [0.5.2](https://github.com/gfargo/tSynth/compare/v0.5.1...v0.5.2) (2026-12-17)
 
 
