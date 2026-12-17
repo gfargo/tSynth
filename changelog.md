@@ -5,7 +5,6 @@
 
 ### 🐞 Bug Fixes
 
-* **deps:** move to tSoundKit 0.19.0 so settings errors say "must be" ([05a5a03](https://github.com/gfargo/tSynth/commit/05a5a031a86103aeca97c0295f54444eb7f25882))
 * **deps:** move to tSoundKit 0.19.0 so settings errors say "must be" ([a813528](https://github.com/gfargo/tSynth/commit/a813528b408bbc37432cb8e3046ce8b0c25ef113))
 
 ## [0.5.3](https://github.com/gfargo/tSynth/compare/v0.5.2...v0.5.3) (2026-12-17)
