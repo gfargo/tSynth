@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1](https://github.com/gfargo/tSynth/compare/v0.5.0...v0.5.1) (2026-12-17)
+
+
+### 🐞 Bug Fixes
+
+* help says the arpeggiator keeps the shared beat rather than waiting for the next bar ([dfdaba3](https://github.com/gfargo/tSynth/commit/dfdaba36182bdeb35f4b521444fe8ec33d15f5a6))
+* help says the arpeggiator keeps the shared beat rather than waiting for the next bar ([0435ed5](https://github.com/gfargo/tSynth/commit/0435ed5e658e7665c057e80433f72cceb7cfd4d3))
+
 ## [0.5.0](https://github.com/gfargo/tSynth/compare/v0.4.0...v0.5.0) (2026-12-16)
 
 
