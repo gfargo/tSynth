@@ -1,5 +1,4 @@
 import { KeyTracker, type InputMode } from '@gfargo/tsoundkit/key-tracker'
-import type { SharedAction } from '@gfargo/tsoundkit/keymap'
 import {
   normalizeKey,
   splitKeys,
@@ -7,7 +6,13 @@ import {
   type KeyPress,
 } from '@gfargo/tsoundkit/keys'
 import type { Key } from 'ink'
-import { APP_CHARS, KEY_OFFSETS, OCTAVE_KEYS, sharedAction } from '../keys.js'
+import {
+  APP_CHARS,
+  KEY_OFFSETS,
+  OCTAVE_KEYS,
+  sharedAction,
+  type SynthAction,
+} from '../keys.js'
 import type { SynthMachine } from '../machine.js'
 
 type Press = KeyPress<KeyName | 'delete'>
@@ -32,7 +37,7 @@ export type ControlsOptions = {
 Keys that may repeat while held: the arrows sweep a setting, and the tempo
 keys run up or down.
 */
-const REPEATS = new Set<SharedAction>(['tempoDown', 'tempoUp'])
+const REPEATS = new Set<SynthAction>(['tempoDown', 'tempoUp'])
 
 /**
 Turns key presses into what tSynth does. Note keys go through a key
@@ -190,7 +195,7 @@ export class Controls {
     }
   }
 
-  private confirms(press: Press, shared: SharedAction | undefined): boolean {
+  private confirms(press: Press, shared: SynthAction | undefined): boolean {
     return shared === 'clear' || (press.shift && /^[1-4]$/v.test(press.char))
   }
 
@@ -250,7 +255,7 @@ export class Controls {
     }
   }
 
-  private shared(action: SharedAction, press: Press): void {
+  private shared(action: SynthAction, press: Press): void {
     const { machine } = this.options
     switch (action) {
       case 'record': {

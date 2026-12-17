@@ -24,6 +24,7 @@ tSoundKit's key map. What tSynth does differently, on purpose:
 - 9 writes the loop as WAV and MIDI, as in tDrums and tBass.
 - `/` opens the help as well as `?`, as in tPiano, tDrums and tBass.
 - M turns all the sound off and on, as in tPiano.
+- ` does nothing: tSynth plays its own patches, not sample sets.
 */
 export const KEYS = keyMap({
   record: { label: 'record, close the loop, overdub' },
@@ -39,6 +40,7 @@ export const KEYS = keyMap({
   quantize: { label: 'grid for new notes' },
   snapLoop: { label: 'snap the loop to the grid' },
   exportMidi: { label: 'export the loop as WAV and MIDI' },
+  sampleSets: undefined,
   help: {
     keys: [
       { char: '/', shift: true },
@@ -140,14 +142,19 @@ export const APP_KEYS: Record<string, ActionKeys> = {
 }
 
 /**
+The shared actions tSynth has: all but picking a sample set.
+*/
+export type SynthAction = Exclude<SharedAction, 'sampleSets'>
+
+/**
 The shared action a key press stands for, if any.
 */
 export const sharedAction = (
   press: KeyPress<KeyName | 'delete'>
-): SharedAction | undefined => {
+): SynthAction | undefined => {
   for (const [action, { keys }] of Object.entries(KEYS)) {
     if (keys.some((binding) => matchesBinding(binding, press))) {
-      return action as SharedAction
+      return action as SynthAction
     }
   }
 
