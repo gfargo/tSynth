@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.4](https://github.com/gfargo/tSynth/compare/v0.5.3...v0.5.4) (2026-12-17)
+
+
+### 🐞 Bug Fixes
+
+* **deps:** move to tSoundKit 0.19.0 so settings errors say "must be" ([a813528](https://github.com/gfargo/tSynth/commit/a813528b408bbc37432cb8e3046ce8b0c25ef113))
+
 ## [0.5.3](https://github.com/gfargo/tSynth/compare/v0.5.2...v0.5.3) (2026-12-17)
 
 
