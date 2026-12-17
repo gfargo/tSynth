@@ -16,6 +16,7 @@ import {
 import { fileStamp } from '@gfargo/tsoundkit/midi'
 import { PATCHES, type Patch } from '@gfargo/tsoundkit/patches'
 import { commandProblem } from '@gfargo/tsoundkit/players'
+import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
 import {
   DEFAULT_UNDO_STEPS,
   MAX_UNDO_STEPS,
@@ -37,7 +38,6 @@ import { SynthMachine } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
 import {
   defaultSettingsPath,
-  latencyProblem,
   readSettings,
   startOptions,
   tempoProblem,
@@ -140,12 +140,11 @@ const fail = (message: string): never => {
   process.exit(1)
 }
 
+const loopsReason = rangeCheck(1, MAX_LOOPS, { wholeNumber: true })(
+  cli.flags.loops
+)
 const loopsProblem =
-  Number.isSafeInteger(cli.flags.loops) &&
-  cli.flags.loops >= 1 &&
-  cli.flags.loops <= MAX_LOOPS
-    ? undefined
-    : `--loops needs a whole number from 1 to ${MAX_LOOPS}`
+  loopsReason === undefined ? undefined : `--loops ${loopsReason}`
 const flagProblem =
   loopsProblem ??
   (cli.flags.undo === undefined
