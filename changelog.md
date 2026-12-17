@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.2](https://github.com/gfargo/tSynth/compare/v0.5.1...v0.5.2) (2026-12-17)
+
+
+### 🐞 Bug Fixes
+
+* **deps:** move to tSoundKit 0.18.1 so the countdown keeps its beat count ([071f94a](https://github.com/gfargo/tSynth/commit/071f94a6dff2e15005bd14b5daed64f51ae0379d))
+* **deps:** move to tSoundKit 0.18.1 so the countdown keeps its beat count ([db1ade6](https://github.com/gfargo/tSynth/commit/db1ade6f655fee111455bd941ab498eb51d67158))
+* leave tSoundKit's new sample-set key out of tSynth ([819fce6](https://github.com/gfargo/tSynth/commit/819fce618d3386ed6e001fd89158b82c0e45539d))
+
 ## [0.5.1](https://github.com/gfargo/tSynth/compare/v0.5.0...v0.5.1) (2026-12-17)
 
 
