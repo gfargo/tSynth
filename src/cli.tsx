@@ -108,9 +108,9 @@ const cli = meow(
   Playing together
     Start tSynth, tPiano, tDrums, tBass or tBand with --sync in separate
     terminals. The first one leads and the others follow its beat; the loop
-    and the arpeggiator start on the next bar, and a tempo change in any of
-    them reaches all of them. Until the loop's first bar, the top line
-    counts down the beats to it.
+    starts on the next bar, the arpeggiator steps in time with the beat, and
+    a tempo change in any of them reaches all of them. Until the loop's first
+    bar, the top line counts down the beats to it.
 
   Holding notes
     A note sounds for as long as you hold its key in a terminal that reports
