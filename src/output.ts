@@ -145,13 +145,27 @@ export const outputNames = (
   'none',
 ]
 
-export const outputNameProblem = (
+/**
+Why a sound output can't be used, worded to follow its name, or undefined.
+*/
+export const outputNameReason = (
   name: string | undefined,
   platform: NodeJS.Platform = process.platform
 ): string | undefined =>
   name === undefined || name === 'off' || outputNames(platform).includes(name)
     ? undefined
-    : `--output must be one of: ${outputNames(platform).join(', ')}`
+    : `must be one of: ${outputNames(platform).join(', ')}`
+
+/**
+Why `--output` can't be used, or undefined.
+*/
+export const outputNameProblem = (
+  name: string | undefined,
+  platform: NodeJS.Platform = process.platform
+): string | undefined => {
+  const reason = outputNameReason(name, platform)
+  return reason === undefined ? undefined : `--output ${reason}`
+}
 
 /**
 Start the first player that's installed and plays, or go silent and say

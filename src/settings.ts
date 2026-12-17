@@ -1,16 +1,18 @@
 import os from 'node:os'
 import path from 'node:path'
-import { commandProblem } from '@gfargo/tsoundkit/players'
+import { splitCommand } from '@gfargo/tsoundkit/players'
 import {
+  latencyReason,
   loadSettings,
   mergeOptions,
   settingsPath,
   SHARED_SETTINGS,
+  type SettingChecks,
   type SettingValues,
 } from '@gfargo/tsoundkit/settings'
 import { MAX_TEMPO, MIN_TEMPO } from '@gfargo/tsoundkit/looper'
-import { DEFAULT_UNDO_STEPS, undoBudgetProblem } from '@gfargo/tsoundkit/undo'
-import { outputNameProblem } from './output.js'
+import { DEFAULT_UNDO_STEPS, undoBudgetReason } from '@gfargo/tsoundkit/undo'
+import { outputNameReason } from './output.js'
 
 /**
 What `settings.json` can hold: the settings every app shares, how many
@@ -36,40 +38,49 @@ export type StartOptions = {
 export type Settings = SettingValues<typeof SETTINGS>
 
 /**
-Why a latency can't be used, or undefined.
+Why a tempo can't be used, worded to follow its name, or undefined when it
+is fine or not set.
 */
-export const latencyProblem = (
-  value: number | undefined
-): string | undefined =>
-  value === undefined || (Number.isFinite(value) && value >= 0 && value <= 2)
-    ? undefined
-    : '--latency needs a number of seconds from 0 to 2'
-
-/**
-Why a tempo can't be used, or undefined.
-*/
-export const tempoProblem = (value: number | undefined): string | undefined =>
+export const tempoReason = (value: number | undefined): string | undefined =>
   value === undefined ||
   (Number.isFinite(value) && value >= MIN_TEMPO && value <= MAX_TEMPO)
     ? undefined
-    : `--tempo needs a number from ${MIN_TEMPO} to ${MAX_TEMPO}`
+    : `must be a number of beats per minute from ${MIN_TEMPO} to ${MAX_TEMPO}`
 
 /**
-Why a value can't be used, with the flag's name in front, or undefined.
-The same checks as the flags, so the file and the flags agree.
+Why `--tempo` can't be used, or undefined.
 */
-const checks: {
-  readonly [K in keyof Settings]-?: (value: Settings[K]) => string | undefined
-} = {
-  output: (value) => outputNameProblem(value),
-  stream: (value) => commandProblem('--stream', value),
+export const tempoProblem = (value: number | undefined): string | undefined => {
+  const reason = tempoReason(value)
+  return reason === undefined ? undefined : `--tempo ${reason}`
+}
+
+/**
+Why a command for playing raw audio can't be used, worded to follow its
+name, or undefined. An empty one is let through, as `--stream ""` is.
+*/
+const commandReason = (value: string): string | undefined => {
+  try {
+    splitCommand(value)
+    return undefined
+  } catch (error) {
+    return (error as Error).message
+  }
+}
+
+/**
+Why a value in the file can't be used, worded to follow its name. The same
+reasons as the flags give, so the file and the flags agree.
+*/
+const checks: SettingChecks<typeof SETTINGS> = {
+  output: (value) => outputNameReason(value),
+  stream: commandReason,
   // The command for playing a file, which tSynth never does.
   player: () => undefined,
-  latency: latencyProblem,
-  undo: (value) => (value === undefined ? undefined : undoBudgetProblem(value)),
-  tempo: tempoProblem,
-  exportFolder: (value) =>
-    value?.trim() === '' ? '--exportFolder needs a folder' : undefined,
+  latency: latencyReason,
+  undo: undoBudgetReason,
+  tempo: tempoReason,
+  exportFolder: (value) => (value.trim() === '' ? 'is empty' : undefined),
 }
 
 /**
@@ -92,22 +103,11 @@ isn't right is named in `problems` and left out, so its default is used.
 export const readSettings = (
   file: string = defaultSettingsPath()
 ): { values: Settings; problems: string[] } => {
-  const { values: read, problems } = loadSettings(file, SETTINGS)
-  const values: Record<string, unknown> = {}
-  for (const [name, value] of Object.entries(read)) {
-    const check = checks[name as keyof Settings] as (
-      value: unknown
-    ) => string | undefined
-    const problem = check(value)
-    if (problem === undefined) {
-      values[name] =
-        name === 'exportFolder' ? settingFolder(value as string, file) : value
-    } else {
-      problems.push(
-        `${problem.replace(/^--\S+/v, () => `"${name}" in ${file}`)}, so it was skipped`
-      )
-    }
-  }
+  const { values: read, problems } = loadSettings(file, SETTINGS, { checks })
+  const values: Settings =
+    read.exportFolder === undefined
+      ? read
+      : { ...read, exportFolder: settingFolder(read.exportFolder, file) }
 
   return { values, problems }
 }
