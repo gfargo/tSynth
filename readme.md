@@ -143,14 +143,14 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 }
 ```
 
-| Key            | Same as     | Value                                                             |
-| -------------- | ----------- | ----------------------------------------------------------------- |
-| `output`       | `--output`  | A player name, or `none`                                          |
-| `stream`       | `--stream`  | A command that plays raw audio from stdin                         |
-| `latency`      | `--latency` | Output latency in seconds                                         |
-| `undo`         | `--undo`    | Notes `Backspace` can take back, 0 to 1000                        |
-| `tempo`        | `--tempo`   | Tempo in BPM, 40 to 240                                           |
-| `exportFolder` |             | Where the export key saves (the folder you started in unless set) |
+| Key            | Same as     | Value                                                                                                                          |
+| -------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `output`       | `--output`  | A player name, or `none`                                                                                                       |
+| `stream`       | `--stream`  | A command that plays raw audio from stdin                                                                                      |
+| `latency`      | `--latency` | Output latency in seconds                                                                                                      |
+| `undo`         | `--undo`    | Notes `Backspace` can take back, 0 to 1000                                                                                     |
+| `tempo`        | `--tempo`   | Tempo in BPM, 40 to 240                                                                                                        |
+| `exportFolder` |             | Where the export key and `tsynth export` with no file name save (the folder you started in unless set; made if it isn't there) |
 
 Every key is optional, and a flag typed on the command line wins over the file.
 
@@ -160,9 +160,10 @@ Every key is optional, and a flag typed on the command line wins over the file.
 tsynth export loop.wav             # render the loop with the patch you're playing
 tsynth export loop.wav --loops 4   # play it four times
 tsynth export loop.mid             # a MIDI track for your DAW
+tsynth export                     # a new .wav in your exportFolder
 ```
 
-The WAV keeps the patch's release ringing out after the last note. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. `9` inside tSynth writes both files next to where you started it, or in the `exportFolder` setting's folder, with a new name each time.
+The WAV keeps the patch's release ringing out after the last note. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. With no file name, `tsynth export` writes a new `tsynth-loop-<time>.wav` in the `exportFolder` setting's folder (made if it isn't there), or in the folder you're in if it isn't set. A path you type wins, and a relative one starts from the folder you're in. `9` inside tSynth writes both files to the same place, with a new name each time.
 
 ### Playing with tDrums, tPiano, tBass and tBand
 
