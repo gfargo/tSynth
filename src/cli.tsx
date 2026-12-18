@@ -62,7 +62,8 @@ const cli = meow(
   Usage
     $ tsynth                   Play
     $ tsynth patches           List the patches tSynth comes with
-    $ tsynth export [file]     Write your loop to a .wav or .mid file
+    $ tsynth export [file]     Write your loop to a .wav or .mid file; with no
+                               file named, a .wav in your exportFolder setting
 
   Options
     --patch, -p      Patch to start on, by number or name (see tsynth patches)
@@ -105,7 +106,7 @@ const cli = meow(
     Defaults for --output, --stream, --latency, --undo and --tempo can be
     kept in ${defaultSettingsPath()}
     as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
-    where the export key saves. Flags typed on the command line win.
+    where the export key and tsynth export (with no file named) save. Flags typed on the command line win.
 
   Playing together
     Start tSynth, tPiano, tDrums, tBass or tBand with --sync in separate
@@ -204,6 +205,13 @@ const writeExport = async (
 }
 
 if (cli.input[0] === 'export') {
+  // With no file named, the loop goes in the exportFolder setting, as the 9
+  // key does; a path typed here is taken from the folder you're in.
+  const { values: exportSettings, problems: exportProblems } = readSettings()
+  for (const problem of exportProblems) {
+    console.error(problem)
+  }
+
   const {
     loop,
     problem = 'No loop kept yet. Record one in tSynth (Enter, play, Enter), then export.',
@@ -213,7 +221,14 @@ if (cli.input[0] === 'export') {
   }
 
   const kept = loop!
-  const file = path.resolve(cli.input[1] ?? `tsynth-loop-${fileStamp()}.wav`)
+  const named = cli.input[1]
+  const file =
+    named === undefined
+      ? path.resolve(
+          exportSettings.exportFolder ?? process.cwd(),
+          `tsynth-loop-${fileStamp()}.wav`
+        )
+      : path.resolve(named)
   const format = exportFormat(file)
   if (format === undefined) {
     fail(
@@ -232,6 +247,11 @@ if (cli.input[0] === 'export') {
   }
 
   try {
+    if (named === undefined) {
+      // The exportFolder setting may name a folder that isn't there yet.
+      await fs.promises.mkdir(path.dirname(file), { recursive: true })
+    }
+
     await writeExport(file, kept, state.patch, {
       replace: cli.flags.force,
       loops: cli.flags.loops,
