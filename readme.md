@@ -123,6 +123,7 @@ Press `?` at any time for the full list of keys. tSynth needs at least 40×18; a
 --latency        Output latency in seconds, to line up recorded notes
 --undo           Notes Backspace can take back, 0-1000 (default 50)
 --sync           Play in time with tPiano, tDrums, tBass or tBand running with --sync in another terminal
+--no-fx          Don't send to tFx (sends only while tFx is running)
 --fresh          Start without the loop kept from last time
 --loops          With export: how many times to play the loop, 1-64 (default 1)
 --force          With export: replace the file if it already exists
@@ -173,6 +174,17 @@ tsynth --sync   # in another
 ```
 
 The first app you start leads and the others follow its tempo. The loop starts on the next bar of the shared beat, the arpeggiator steps in time with that beat, and a tempo change in any app reaches all of them. Until the loop's first bar, the top line counts down the beats to it, such as `▶ starts on the next bar, in 3 beats`. The same line says how the link stands, such as `Sync: following tdrums`. The apps link on the same computer, for the same user.
+
+### Playing through tFx
+
+Run [tFx](https://github.com/gfargo/tFx) in another terminal and tSynth's sound goes through its reverb and echo:
+
+```bash
+npx @gfargo/tfx   # in one terminal
+tsynth            # in another
+```
+
+Nothing changes while tFx isn't running; tSynth plays as it always did and finds tFx when it starts. `--no-fx` turns the sending off.
 
 ## Key releases and your terminal
 

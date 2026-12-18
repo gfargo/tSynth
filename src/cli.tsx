@@ -4,6 +4,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { render } from 'ink'
 import { Autosaver } from '@gfargo/tsoundkit/autosave'
+import { FxSend } from '@gfargo/tsoundkit/fx-link'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
 import {
   describeLoop,
@@ -24,7 +25,7 @@ import {
 } from '@gfargo/tsoundkit/undo'
 import meow from 'meow'
 import React from 'react'
-import { SynthEngine } from './engine.js'
+import { CHANNELS, SynthEngine } from './engine.js'
 import {
   exportFormat,
   freeExportBase,
@@ -73,6 +74,7 @@ const cli = meow(
     --undo           Notes Backspace can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
     --sync           Play in time with tPiano, tDrums, tBass or tBand
                      running with --sync in another terminal
+    --no-fx          Don't send to tFx (sends only while tFx is running)
     --fresh          Start without the loop kept from last time; it stays
                      kept until you record a new one
     --loops          With export: how many times to play the loop, 1-${MAX_LOOPS}
@@ -277,8 +279,16 @@ if (kept.problem !== undefined) {
 }
 
 const engine = new SynthEngine(SAMPLE_RATE, state.patch, state.arp)
+// Plays the same sound; also sends a copy to tFx while it's running.
+const fxSend = cli.flags.fx
+  ? new FxSend(engine, {
+      app: 'tsynth',
+      sampleRate: SAMPLE_RATE,
+      channels: CHANNELS,
+    })
+  : undefined
 const [{ output, problems }, link] = await Promise.all([
-  openOutput(engine, {
+  openOutput(fxSend ?? engine, {
     prefer: options.output,
     streamCommand: options.stream,
     latency: options.latency,
@@ -297,6 +307,9 @@ if (output.kind !== 'stream' && problems.length > 0) {
 }
 
 engine.heardFrame = () => output.heardFrame()
+if (fxSend) {
+  fxSend.heardFrame = () => output.heardFrame()
+}
 
 let latestState = state
 const saveProblem = (error: Error) =>
@@ -436,6 +449,7 @@ const shutDown = (): boolean => {
   loopKeeper?.close()
   machine.dispose()
   output.close()
+  fxSend?.close()
   saver.close()
   const { problem } = saver
   if (problem === undefined) {
