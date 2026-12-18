@@ -435,3 +435,40 @@ test('with take-backs off, * snaps without offering Backspace', (t) => {
   t.regex(made.machine.message ?? '', /^Snapped [12] notes? to 1\/4$/v)
   made.machine.dispose()
 })
+
+test('a loop playing chords on Warm Pad stops dead after V moves to Saw Lead', (t) => {
+  // The drone from the review: a poly loop, a switch to a legato patch while
+  // its notes sound, then stop. tSoundKit 0.23 hands the held voices over.
+  const { machine, engine, output } = makeMachine()
+  t.is(machine.patch.name, 'Warm Pad')
+  machine.nextChord(1)
+  machine.record()
+  output.advance(0.1)
+  machine.keyDown('a')
+  output.advance(1.5)
+  machine.keyUp('a')
+  output.advance(0.5)
+  machine.record()
+  machine.record()
+  t.is(machine.looper.state, 'playing')
+  // Wait until the loop's chord sounds.
+  for (let step = 0; step < 100 && engine.synth.held.length < 2; step++) {
+    output.advance(0.05)
+  }
+
+  t.true(engine.synth.held.length >= 2)
+  while (machine.patch.name !== 'Saw Lead') {
+    machine.nextPatch(1)
+  }
+
+  t.not(machine.patch.voiceMode, 'poly')
+  output.advance(0.1)
+  machine.playStop()
+  t.false(machine.looper.running)
+  output.advance(4)
+  t.deepEqual(engine.synth.notes, [])
+  const from = output.heard.length
+  output.advance(0.5)
+  t.true(output.peak(from) < 1e-4)
+  machine.dispose()
+})

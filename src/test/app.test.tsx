@@ -12,6 +12,7 @@ import App, {
   loopWait,
   playParts,
 } from '../ui/app.js'
+import { renderSized } from './app-helpers.js'
 import { type FakeOutput, makeMachine, RATE } from './helpers.js'
 
 /**
@@ -189,11 +190,11 @@ test('the header says muted, even in the smallest window', async (t) => {
 
 test('the help lists Ctrl+Y below the take-back keys', async (t) => {
   const { machine } = makeMachine()
-  const app = render(<App machine={machine} />)
+  const app = renderSized(<App machine={machine} />, 100, 40)
   await delay(20)
   app.stdin.write('?')
   await delay(20)
-  const frame = strip(app.lastFrame())
+  const frame = app.frame()
   t.regex(frame, /Ctrl\+Y\s+bring back what was taken back/v)
   t.true(frame.indexOf('Ctrl+Y') > frame.indexOf('take back the last layer'))
   app.unmount()

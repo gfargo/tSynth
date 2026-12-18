@@ -40,6 +40,8 @@ const xoConfig = [
       'no-bitwise': 'off',
       // Shared fakes live next to the tests; they hold no tests of their own.
       'node-test/no-import-test-files': 'off',
+      // Ink's stdin and stdout are Node streams, which are EventEmitters.
+      'unicorn/prefer-event-target': 'off',
     },
   },
 ]
