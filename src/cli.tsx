@@ -6,6 +6,7 @@ import { render } from 'ink'
 import { Autosaver } from '@gfargo/tsoundkit/autosave'
 import { FxSend } from '@gfargo/tsoundkit/fx-link'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
+import { runUntilExit } from '@gfargo/tsoundkit/terminal'
 import {
   describeLoop,
   keepLoop,
@@ -485,18 +486,7 @@ const shutDown = (): boolean => {
   return false
 }
 
-// Closing the terminal window or a kill sends these. Ink restores the
-// terminal on its own; save the patches and the loop before the process
-// ends.
-for (const [signal, code] of [
-  ['SIGHUP', 129],
-  ['SIGTERM', 143],
-] as const) {
-  process.once(signal, () => {
-    app.unmount()
-    process.exit(shutDown() ? code : 1)
-  })
-}
-
-await app.waitUntilExit()
-process.exit(shutDown() ? 0 : 1)
+// However tSynth ends: quitting, Ctrl+C sent as a signal, a closed window,
+// a kill, or an error while drawing. Ink puts the terminal back, then the
+// patches and the loop are saved before the process exits.
+await runUntilExit(app, shutDown)
