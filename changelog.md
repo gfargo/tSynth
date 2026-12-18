@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/gfargo/tSynth/compare/v0.5.4...v0.6.0) (2026-12-18)
+
+
+### 🌟 New Features
+
+* send to tFx while it's running ([#19](https://github.com/gfargo/tSynth/issues/19)) ([ef08a21](https://github.com/gfargo/tSynth/commit/ef08a216590ece70a4bcee352906c5bf961e2ed0))
+
 ## [0.5.4](https://github.com/gfargo/tSynth/compare/v0.5.3...v0.5.4) (2026-12-17)
 
 
