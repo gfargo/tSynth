@@ -238,7 +238,7 @@ test('the help lists Ctrl+Y below the take-back keys', async (t) => {
   app.stdin.write('?')
   await delay(20)
   const frame = app.frame()
-  t.regex(frame, /Ctrl\+Y\s+bring back what was taken back/v)
+  t.regex(frame, /Ctrl\+Y\s+bring back what was taken\s+back, or a patch/v)
   t.true(frame.indexOf('Ctrl+Y') > frame.indexOf('take back the last layer'))
   app.unmount()
   machine.dispose()

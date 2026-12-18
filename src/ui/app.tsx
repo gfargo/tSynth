@@ -13,6 +13,7 @@ import {
   soundPart,
   unlessDefault,
   type HeaderPart,
+  type HubState,
   type SoundState,
 } from '@gfargo/tsoundkit/header'
 import {
@@ -42,12 +43,6 @@ import Panel from './panel.js'
 import { COLORS, TOKENS } from './theme.js'
 
 export type { HeaderPart } from '@gfargo/tsoundkit/header'
-
-/**
-What tFx says about tSynth's strip. tSoundKit doesn't export the type
-(./fx-protocol isn't in its exports), so it is read off `fxPart`.
-*/
-type HubState = Parameters<typeof fxPart>[0]
 
 /**
 The smallest window the layout fits in.
@@ -528,7 +523,7 @@ export const footerText = (
   helpPages = 1
 ): string => {
   if (showHelp) {
-    return helpFooterText(helpPages)
+    return helpFooterText(helpPages, inner)
   }
 
   const choices = [
