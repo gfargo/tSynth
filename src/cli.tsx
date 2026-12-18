@@ -82,9 +82,9 @@ const cli = meow(
     --force          With export: replace the file if it already exists
 
   Your sounds
-    Arrows and Tab change the patch as it plays. Shift+1 to Shift+4 keep
-    it on a number key; the patch you play, your kept patches and the
-    arpeggiator are saved as you go in
+    V picks another patch; arrows and Tab change its settings as it
+    plays. Shift+1 to Shift+4 keep it on a number key; the patch you
+    play, your kept patches and the arpeggiator are saved as you go in
     ${stateFile}
 
   Your loop
