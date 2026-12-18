@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/gfargo/tSynth/compare/v0.7.0...v0.7.1) (2026-12-18)
+
+
+### 🐞 Bug Fixes
+
+* move to tSoundKit 0.23.1: help keys never split mid-word, newer notices show over problems, footer fits narrow windows ([c912001](https://github.com/gfargo/tSynth/commit/c912001cb8bb12e4da91123921547d62eda7ba32))
+
 ## [0.7.0](https://github.com/gfargo/tSynth/compare/v0.6.1...v0.7.0) (2026-12-18)
 
 
