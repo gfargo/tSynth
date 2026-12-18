@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.1](https://github.com/gfargo/tSynth/compare/v0.6.0...v0.6.1) (2026-12-18)
+
+
+### 🐞 Bug Fixes
+
+* --help and readme say what the keys really do ([#21](https://github.com/gfargo/tSynth/issues/21)) ([4167a89](https://github.com/gfargo/tSynth/commit/4167a893994ea95935558cd520b9c19a8c97a96a))
+* export with no file name saves in the exportFolder setting ([#24](https://github.com/gfargo/tSynth/issues/24)) ([1c9f6b4](https://github.com/gfargo/tSynth/commit/1c9f6b43919d6ebc89f0305ee02de71e7debe9be)), refs [#22](https://github.com/gfargo/tSynth/issues/22)
+
 ## [0.6.0](https://github.com/gfargo/tSynth/compare/v0.5.4...v0.6.0) (2026-12-18)
 
 
