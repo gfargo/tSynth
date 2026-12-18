@@ -6,29 +6,75 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { Box, Text } from '@gfargo/tsoundkit/ink'
+import {
+  fxPart,
+  headerParts as sharedHeaderParts,
+  headerWidth,
+  soundPart,
+  unlessDefault,
+  type HeaderPart,
+  type SoundState,
+} from '@gfargo/tsoundkit/header'
+import {
+  Box,
+  HeaderLine,
+  helpFooterText,
+  helpOwnsKey,
+  helpPageStep,
+  MessageLine,
+  Text,
+  turnHelpPage,
+  useFxState,
+  useMessages,
+} from '@gfargo/tsoundkit/ink'
 import { noteName } from '@gfargo/tsoundkit/instrument'
 import type { Looper } from '@gfargo/tsoundkit/looper'
 import { barWait, type BarWait } from '@gfargo/tsoundkit/sync'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
+import { cellWidth, truncateCells } from '@gfargo/tsoundkit/text'
+import { isTooSmall, TooSmallScreen } from '@gfargo/tsoundkit/too-small'
 import type { SynthMachine } from '../machine.js'
 import { arpText } from '../panel.js'
 import { Controls } from './controls.js'
-import Help from './help.js'
+import Help, { helpLayout } from './help.js'
 import Keyboard, { KEYBOARD_WIDTH } from './keyboard.js'
 import Panel from './panel.js'
-import { COLORS } from './theme.js'
+import { COLORS, TOKENS } from './theme.js'
+
+export type { HeaderPart } from '@gfargo/tsoundkit/header'
+
+/**
+What tFx says about tSynth's strip. tSoundKit doesn't export the type
+(./fx-protocol isn't in its exports), so it is read off `fxPart`.
+*/
+type HubState = Parameters<typeof fxPart>[0]
 
 /**
 The smallest window the layout fits in.
 */
 export const MIN_COLUMNS = 40
 export const MIN_ROWS = 18
+const MINIMUM = { columns: MIN_COLUMNS, rows: MIN_ROWS }
 
 /**
 How often the screen redraws while something plays, in milliseconds.
 */
 const FRAME_MS = 60
+
+/**
+Said once, the first time a key's release has to be guessed.
+*/
+export const RELEASES_NOTICE =
+  'Key releases are estimated in this terminal: ? help says more'
+
+/**
+What the header needs of tFx's link: what tFx says about tSynth's strip,
+and when that changes.
+*/
+type FxLink = {
+  readonly state: HubState | undefined
+  onStateChange(listener: (state: HubState | undefined) => void): () => void
+}
 
 export type AppProps = {
   readonly machine: SynthMachine
@@ -42,11 +88,14 @@ export type AppProps = {
   `--sync`.
   */
   readonly syncText?: (room: number) => string
-  readonly notice?: string
   /**
-  How long the start-up notice stays, in seconds. Any key clears it sooner.
+  How the sound stands now: off, no player, or the player playing.
   */
-  readonly noticeSeconds?: number
+  readonly sound?: () => SoundState
+  /**
+  The send to tFx, when tSynth sends.
+  */
+  readonly fx?: FxLink
 }
 
 /**
@@ -86,10 +135,12 @@ export default function App({
   machine,
   onExport,
   syncText,
-  notice,
-  noticeSeconds = 10,
+  sound,
+  fx,
 }: AppProps) {
   useMachine(machine)
+  const message = useMessages(machine.messages)
+  const fxState = useFxState(fx)
   const { exit, suspendTerminal } = useApp()
   const controls = useMemo(
     () =>
@@ -118,6 +169,7 @@ export default function App({
     controls.getState
   )
   const { columns, rows } = useWindowSize()
+  const [helpPage, setHelpPage] = useState(0)
 
   useEffect(
     () => () => {
@@ -126,44 +178,62 @@ export default function App({
     [controls]
   )
 
-  // The start-up notice is for the first moments only: it goes after a
-  // while or at the first key.
-  const [showNotice, setShowNotice] = useState(notice !== undefined)
+  // Said once, as a notice, rather than kept in the header: once the line
+  // is free, so it doesn't hide what the key that showed it did.
   useEffect(() => {
-    if (!showNotice) {
-      return
+    if (keyRelease === 'estimated' && message === undefined) {
+      machine.messages.notice(RELEASES_NOTICE, {
+        once: 'releases',
+        short: 'Key releases are estimated here',
+      })
     }
-
-    const timer = setTimeout(() => {
-      setShowNotice(false)
-    }, noticeSeconds * 1000)
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [showNotice, noticeSeconds])
-
-  useInput((input, key) => {
-    setShowNotice(false)
-    controls.handleInput(input, key)
-  })
+  }, [keyRelease, machine, message])
 
   const width = columns > 0 ? columns : 80
   const height = rows > 0 ? rows : 24
-  if (width < MIN_COLUMNS || height < MIN_ROWS) {
+  const tooSmall = isTooSmall({ columns: width, rows: height }, MINIMUM)
+  const inner = width - 2
+  const sync = syncText?.(Math.max(12, inner / 3))
+  const helpProps = {
+    width: inner,
+    height: height - 3,
+    mode: keyRelease,
+    syncText: syncText?.(inner),
+    problems: machine.messages.recall(),
+  }
+  const helpPages = helpLayout(helpProps).pages.length
+
+  useInput((input, key) => {
+    // The help opens on its first page.
+    if (!showHelp && helpPage !== 0) {
+      setHelpPage(0)
+    }
+
+    // While the help is open, ↑ ↓ Page Up and Page Down turn its pages.
+    if (showHelp && !tooSmall && helpOwnsKey(key, helpPages)) {
+      setHelpPage((page) => turnHelpPage(page, helpPageStep(key), helpPages))
+      return
+    }
+
+    controls.handleInput(input, key, { tooSmall })
+  })
+
+  if (tooSmall) {
+    const keepsGoing = machine.looper.running
+      ? 'The loop keeps playing.'
+      : undefined
     return (
-      <Box flexDirection="column">
-        <Text bold>tSynth needs a bigger window</Text>
-        <Text>
-          It's {width}×{height}; make it at least {MIN_COLUMNS}×{MIN_ROWS}.
-        </Text>
-        <Text dimColor>The loop keeps playing. Ctrl+C quits.</Text>
-      </Box>
+      <TooSmallScreen
+        app="tSynth"
+        columns={width}
+        rows={height}
+        minimum={MINIMUM}
+        keepsGoing={keepsGoing}
+      />
     )
   }
 
-  const inner = width - 2
   const { state } = machine
-  const message = showNotice && notice !== undefined ? notice : machine.message
   // Header, play line, keyboard (2), message and footer.
   const fixed = 7
   const spare = height - fixed
@@ -177,18 +247,12 @@ export default function App({
         <Header
           machine={machine}
           inner={inner}
-          keyRelease={keyRelease}
-          syncText={syncText}
+          context={{ keyRelease, sync, sound: sound?.(), fx: fxState }}
         />
       </Box>
       {showHelp ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
-          <Help
-            width={inner}
-            height={height - 3}
-            mode={keyRelease}
-            syncText={syncText?.(inner)}
-          />
+          <Help {...helpProps} page={Math.min(helpPage, helpPages - 1)} />
         </Box>
       ) : (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
@@ -217,31 +281,14 @@ export default function App({
         </Box>
       )}
       <Box flexDirection="column" flexShrink={0}>
-        <Text wrap="truncate-end" color={COLORS.accent}>
-          {message ?? ' '}
-        </Text>
+        <MessageLine message={message} width={inner} />
         <Text dimColor wrap="truncate-end">
-          {footerText(showHelp, inner)}
+          {footerText(showHelp, inner, helpPages)}
         </Text>
       </Box>
     </Box>
   )
 }
-
-/**
-One part of the header: its text, how it's drawn, and how soon it goes
-when the window is too narrow for all of them (higher goes first; parts
-with no `drop` always stay).
-*/
-export type HeaderPart = {
-  readonly text: string
-  readonly drop?: number
-  readonly bold?: boolean
-  readonly dim?: boolean
-  readonly color?: string
-}
-
-const PART_GAP = '  '
 
 /**
 With `--sync`, Space (or Enter over a loop) starts the loop on the shared
@@ -272,9 +319,9 @@ export const loopWait = (machine: SynthMachine): BarWait | undefined => {
 }
 
 /**
-Where the loop is, in a few words. While it waits for the shared bar
-(`wait`, from `loopWait`), the beats until it starts instead, in at most
-`room` columns.
+Where the loop is, in a few words, with a shorter wording for a narrow
+window. While it waits for the shared bar (`wait`, from `loopWait`), the
+beats until it starts instead, in at most `room` columns.
 */
 export const loopText = (
   looper: Looper,
@@ -283,23 +330,29 @@ export const loopText = (
   switch (looper.state) {
     case 'stopped': {
       return looper.hasLoop
-        ? { text: `■ ${barsText(looper.bars)} loop` }
+        ? {
+            text: `■ ${barsText(looper.bars)} loop`,
+            short: `■ ${barsText(looper.bars)}`,
+          }
         : { text: '■ no loop', dim: true }
     }
 
     case 'armed': {
       return {
         text: '● REC on your first note',
+        short: '● REC',
+        shorten: 4,
         bold: true,
-        color: COLORS.record,
+        color: TOKENS.record,
       }
     }
 
     case 'first': {
       return {
         text: `● REC bar ${looper.recordedBars()}`,
+        short: '● REC',
         bold: true,
-        color: COLORS.record,
+        color: TOKENS.record,
       }
     }
 
@@ -309,16 +362,28 @@ export const loopText = (
       const waiting =
         wait === undefined
           ? undefined
-          : barWait({ ...wait, room: room - label.length })
+          : barWait({ ...wait, room: room - cellWidth(label) })
       if (waiting !== undefined) {
-        return { text: `${label}${waiting}`, bold: true, color: COLORS.wait }
+        return { text: `${label}${waiting}`, bold: true, color: TOKENS.wait }
       }
 
       const { bar, beat } = looper.beatAt()
-      const where = `${bar}.${beat} of ${barsText(looper.bars)}`
+      const at = `${bar}.${beat}`
+      const where = `${at} of ${barsText(looper.bars)}`
       return looper.state === 'playing'
-        ? { text: `▶ ${where}`, bold: true, color: COLORS.playhead }
-        : { text: `● ${where} overdub`, bold: true, color: COLORS.record }
+        ? {
+            text: `▶ ${where}`,
+            short: `▶ ${at}`,
+            bold: true,
+            color: TOKENS.playing,
+          }
+        : {
+            text: `● ${where} overdub`,
+            short: `● ${at} dub`,
+            shorten: 4,
+            bold: true,
+            color: TOKENS.record,
+          }
     }
   }
 }
@@ -327,114 +392,90 @@ const barsText = (bars: number): string =>
   `${bars} ${bars === 1 ? 'bar' : 'bars'}`
 
 /**
-How many columns `parts` take, side by side.
+The patch's name with "*" once it has been changed, cut to `room` cells.
 */
-const partsLength = (parts: readonly HeaderPart[]): number => {
-  let total = PART_GAP.length * Math.max(0, parts.length - 1)
-  for (const part of parts) {
-    total += [...part.text].length
-  }
+const patchText = (name: string, edited: boolean, room: number): string =>
+  `${truncateCells(name, Math.max(1, room))}${edited ? '*' : ''}`
 
-  return total
+/**
+What else the header needs to know: how the sound stands and how tFx plays
+tSynth, when it does.
+*/
+export type HeaderContext = {
+  readonly keyRelease?: string
+  readonly sync?: string
+  readonly sound?: SoundState
+  readonly fx?: HubState
 }
 
 /**
-The header's parts, in order, for a header `width` columns wide.
+The header's parts, in order, for a header `width` columns wide. Only what
+is unusual shows: the click when it's off, the grid when it's on, the sound
+only when there's a problem with it.
 */
 export const headerParts = (
   machine: SynthMachine,
-  keyRelease: string,
-  sync: string | undefined,
+  { sync, sound, fx }: HeaderContext = {},
   width = Infinity
 ): HeaderPart[] => {
   const { looper } = machine
   const layers = looper.layerCount
   const wait = loopWait(machine)
   const loop = loopText(looper, { wait })
-  const parts: Array<HeaderPart | false> = [
+  const { name } = machine.patch
+  const { edited } = machine
+  const shown = sharedHeaderParts([
     // The name makes way for the rest last of all, as tPiano's does.
     { text: 'tSynth', bold: true, color: COLORS.brand, drop: 0 },
-    { text: `${machine.patch.name}${machine.edited ? '*' : ''}`, bold: true },
-    // Before the loop, whose words can run long, so it always shows.
-    machine.muted && { text: 'muted', bold: true, color: COLORS.record },
+    // A long patch name is cut before anything else goes.
+    {
+      text: patchText(name, edited, Infinity),
+      short: patchText(name, edited, 10),
+      shorten: 9,
+      bold: true,
+    },
+    machine.muted && { text: 'muted', bold: true, color: TOKENS.muted },
+    sound !== undefined && soundPart(sound),
     loop,
     layers > 1 && { text: `${layers} layers`, dim: true, drop: 3 },
-    { text: `${Math.round(looper.tempo)} BPM` },
-    looper.metronome && { text: 'click', color: COLORS.accent, drop: 2 },
+    {
+      text: `${Math.round(looper.tempo)} BPM`,
+      short: `${Math.round(looper.tempo)}`,
+    },
+    unlessDefault(looper.metronome, true, {
+      text: 'click off',
+      dim: true,
+      drop: 2,
+    }),
     looper.quantize !== 'off' && {
       text: `snap ${looper.quantize}`,
       drop: 4,
     },
     sync !== undefined && { text: sync, dim: true, drop: 1 },
-    keyRelease === 'estimated' && {
-      text: 'releases estimated',
-      dim: true,
-      drop: 5,
-    },
-  ]
-  const shown = parts.filter((part) => part !== false)
+    fxPart(fx),
+  ])
   if (wait === undefined) {
     return shown
   }
 
   // The countdown takes the room the rest leave, so nothing else comes or
   // goes while it counts.
-  const room = width - partsLength(shown) + [...loop.text].length
+  const room = width - headerWidth(shown) + cellWidth(loop.text)
   const counted = loopText(looper, { wait, room })
   return shown.map((part) => (part === loop ? counted : part))
-}
-
-/**
-The parts that fit in `width` columns: the ones that go first are left
-out, whole, until the rest fit.
-*/
-export const fitParts = (
-  parts: readonly HeaderPart[],
-  width: number
-): HeaderPart[] => {
-  let shown = [...parts]
-  while (partsLength(shown) > width) {
-    let worst: HeaderPart | undefined
-    for (const part of shown) {
-      if (part.drop !== undefined && part.drop >= (worst?.drop ?? 0)) {
-        worst = part
-      }
-    }
-
-    if (worst === undefined) {
-      break
-    }
-
-    shown = shown.filter((part) => part !== worst)
-  }
-
-  return shown
 }
 
 function Header({
   machine,
   inner,
-  keyRelease,
-  syncText,
+  context,
 }: {
   readonly machine: SynthMachine
   readonly inner: number
-  readonly keyRelease: string
-  readonly syncText: ((room: number) => string) | undefined
+  readonly context: HeaderContext
 }) {
-  const sync = syncText?.(Math.max(12, inner / 3))
-  const parts = fitParts(headerParts(machine, keyRelease, sync, inner), inner)
   return (
-    <Text wrap="truncate-end">
-      {parts.map((part, index) => (
-        <Text key={part.text}>
-          {index === 0 ? '' : PART_GAP}
-          <Text bold={part.bold} dimColor={part.dim} color={part.color}>
-            {part.text}
-          </Text>
-        </Text>
-      ))}
-    </Text>
+    <HeaderLine parts={headerParts(machine, context, inner)} width={inner} />
   )
 }
 
@@ -470,7 +511,8 @@ function PlayLine({
   return (
     <Text wrap="truncate-end">
       <Text dimColor>{text}</Text>
-      {chord !== undefined && text.length + 4 + chord.length <= inner ? (
+      {chord !== undefined &&
+      cellWidth(text) + 4 + cellWidth(chord) <= inner ? (
         <Text bold color={COLORS.held}>{`  ♪ ${chord}`}</Text>
       ) : null}
     </Text>
@@ -480,9 +522,13 @@ function PlayLine({
 /**
 The keys line at the bottom.
 */
-export const footerText = (showHelp: boolean, inner: number): string => {
+export const footerText = (
+  showHelp: boolean,
+  inner: number,
+  helpPages = 1
+): string => {
   if (showHelp) {
-    return 'PgUp PgDn turn pages  ? or Esc closes help'
+    return helpFooterText(helpPages)
   }
 
   const choices = [
@@ -490,5 +536,5 @@ export const footerText = (showHelp: boolean, inner: number): string => {
     "A–' play  Tab ↑↓←→ sound  Enter rec  Space play  ? help",
     'Enter rec  Space play  ? help',
   ]
-  return choices.find((text) => text.length <= inner) ?? choices.at(-1)!
+  return choices.find((text) => cellWidth(text) <= inner) ?? choices.at(-1)!
 }

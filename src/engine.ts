@@ -73,9 +73,10 @@ export class SynthEngine implements LoopEngine {
   readonly arp: Arpeggiator
   onBlock: ((from: number, to: number) => void) | undefined
   /**
-  Each note the arpeggiator plays, as it's scheduled.
+  Each note the arpeggiator is about to play. Returning `false` stops it
+  playing that note.
   */
-  onArpNote: ((note: ArpNote) => void) | undefined
+  onArpNote: ((note: ArpNote) => boolean | void) | undefined
   /**
   The frame being heard now, once there's an output to ask.
   */
@@ -338,14 +339,18 @@ export class SynthEngine implements LoopEngine {
       // A tied step ends where the next begins, so the two run together.
       const off = Math.max(on + 1, Math.round(this.nextStep + gate * length))
       for (const midi of this.arp.next()) {
-        this.noteOn(midi, this.arpVelocity, on, 'arp')
-        this.noteOff(midi, off, 'arp')
-        this.onArpNote?.({
+        const play = this.onArpNote?.({
           midi,
           velocity: this.arpVelocity,
           on,
           off,
         })
+        if (play === false) {
+          continue
+        }
+
+        this.noteOn(midi, this.arpVelocity, on, 'arp')
+        this.noteOff(midi, off, 'arp')
       }
 
       this.nextStep += length

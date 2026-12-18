@@ -98,9 +98,9 @@ test('Shift and a number keeps the patch on the second press', (t) => {
   const { machine } = makeMachine()
   machine.loadSlot(0)
   t.regex(machine.message ?? '', /Slot 1 is empty/v)
-  machine.keepInSlot(0)
+  machine.keepInSlot(0, 'press')
   t.is(machine.state.slots[0], undefined)
-  machine.keepInSlot(0)
+  machine.keepInSlot(0, 'press')
   t.is(machine.state.slots[0]?.name, machine.patch.name)
   machine.nextPatch(1)
   machine.loadSlot(0)
@@ -110,9 +110,9 @@ test('Shift and a number keeps the patch on the second press', (t) => {
 
 test('another key between the two presses keeps nothing', (t) => {
   const { machine } = makeMachine()
-  machine.keepInSlot(1)
-  machine.otherKey()
-  machine.keepInSlot(1)
+  machine.keepInSlot(1, 'press')
+  machine.hearKey(undefined, 'press')
+  machine.keepInSlot(1, 'press')
   t.is(machine.state.slots[1], undefined)
 })
 
@@ -170,11 +170,11 @@ test('clearing the loop asks first', (t) => {
   output.advance(0.5)
   machine.keyUp('a')
   machine.record()
-  machine.clear()
+  machine.clear('press')
   t.true(machine.looper.hasLoop)
-  machine.clear()
+  machine.clear('press')
   t.false(machine.looper.hasLoop)
-  t.is(machine.message, 'Cleared the loop')
+  t.regex(machine.message ?? '', /^Cleared the loop/v)
   machine.dispose()
 })
 
@@ -434,4 +434,177 @@ test('with take-backs off, * snaps without offering Backspace', (t) => {
   made.machine.snapLoop()
   t.regex(made.machine.message ?? '', /^Snapped [12] notes? to 1\/4$/v)
   made.machine.dispose()
+})
+
+test('a loop playing chords on Warm Pad stops dead after V moves to Saw Lead', (t) => {
+  // The drone from the review: a poly loop, a switch to a legato patch while
+  // its notes sound, then stop. tSoundKit 0.23 hands the held voices over.
+  const { machine, engine, output } = makeMachine()
+  t.is(machine.patch.name, 'Warm Pad')
+  machine.nextChord(1)
+  machine.record()
+  output.advance(0.1)
+  machine.keyDown('a')
+  output.advance(1.5)
+  machine.keyUp('a')
+  output.advance(0.5)
+  machine.record()
+  machine.record()
+  t.is(machine.looper.state, 'playing')
+  // Wait until the loop's chord sounds.
+  for (let step = 0; step < 100 && engine.synth.held.length < 2; step++) {
+    output.advance(0.05)
+  }
+
+  t.true(engine.synth.held.length >= 2)
+  while (machine.patch.name !== 'Saw Lead') {
+    machine.nextPatch(1)
+  }
+
+  t.not(machine.patch.voiceMode, 'poly')
+  output.advance(0.1)
+  machine.playStop()
+  t.false(machine.looper.running)
+  output.advance(4)
+  t.deepEqual(engine.synth.notes, [])
+  const from = output.heard.length
+  output.advance(0.5)
+  t.true(output.peak(from) < 1e-4)
+  machine.dispose()
+})
+
+test('a problem stays through note keys until Esc; help can still list it', (t) => {
+  const { machine } = makeMachine()
+  machine.problem('No sound player: install SoX', 'sound')
+  machine.keyDown('a')
+  machine.keyUp('a')
+  machine.octave(1)
+  t.is(machine.message, 'No sound player: install SoX')
+  machine.silence()
+  t.not(machine.message, 'No sound player: install SoX')
+  t.deepEqual(machine.messages.recall(), ['! No sound player: install SoX'])
+  machine.dispose()
+})
+
+test('a notice survives the notes played after it', (t) => {
+  const { machine } = makeMachine()
+  machine.octave(1)
+  machine.keyDown('a')
+  machine.keyUp('a')
+  t.is(machine.message, 'Keys play from C5')
+  machine.dispose()
+})
+
+test('V away from an edited patch switches at once, says so, and Ctrl+Y brings it back', (t) => {
+  const { machine } = makeMachine()
+  machine.nudge(1)
+  t.true(machine.edited)
+  const edited = { ...machine.patch }
+  machine.nextPatch(1)
+  t.is(machine.patch.name, 'Glass Pad')
+  t.regex(
+    machine.message ?? '',
+    /^Glass Pad \(3 of \d+\) · replaced your edited Warm Pad\*; Ctrl\+Y brings it back$/v
+  )
+  machine.bringBack()
+  t.deepEqual(machine.patch, edited)
+  t.true(machine.edited)
+  t.deepEqual(machine.state.source, { kind: 'factory', index: 1 })
+  t.is(machine.message, 'Brought back your edited Warm Pad*')
+  // An unedited patch switched away from leaves nothing for Ctrl+Y.
+  machine.loadSlot(0)
+  machine.nudge(-1)
+  machine.nextPatch(1)
+  machine.nextPatch(1)
+  t.notRegex(machine.message ?? '', /replaced/v)
+  machine.dispose()
+})
+
+test('a number key away from an edited patch can be taken back too', (t) => {
+  const { machine } = makeMachine()
+  machine.keepInSlot(0, 'press')
+  machine.keepInSlot(0, 'press')
+  machine.nextPatch(1)
+  machine.nudge(1)
+  machine.loadSlot(0)
+  t.regex(machine.message ?? '', /replaced your edited Init\*/v)
+  machine.bringBack()
+  t.is(machine.patch.name, 'Init')
+  t.true(machine.edited)
+  machine.dispose()
+})
+
+test('a clear can be taken back with Backspace and done again with Ctrl+Y', (t) => {
+  const { machine, output } = makeMachine()
+  machine.record()
+  machine.keyDown('a')
+  output.advance(0.5)
+  machine.keyUp('a')
+  machine.record()
+  machine.clear('press')
+  machine.clear('press')
+  t.false(machine.looper.hasLoop)
+  t.is(machine.message, 'Cleared the loop · Backspace brings it back')
+  machine.takeBackNote()
+  t.true(machine.looper.hasLoop)
+  t.is(machine.message, 'Brought back the loop · Ctrl+Y clears it again')
+  machine.bringBack()
+  t.false(machine.looper.hasLoop)
+  machine.dispose()
+})
+
+test('a chord on a one-voice patch lights only the note it plays, and says why', (t) => {
+  const { machine, engine, output } = makeMachine()
+  machine.nextChord(1)
+  while (machine.patch.name !== 'Saw Lead') {
+    machine.nextPatch(1)
+  }
+
+  t.regex(
+    machine.message ?? '',
+    /Saw Lead plays one note at a time: chords play their top note$/v
+  )
+  machine.keyDown('a')
+  output.advance(0.05)
+  const top = Math.max(...engine.synth.held)
+  t.deepEqual(machine.heldNotes, [top])
+  t.deepEqual(engine.synth.held, [top])
+  t.is(machine.chord, undefined)
+  machine.keyUp('a')
+  machine.nextChord(1)
+  t.is(
+    machine.message,
+    'Saw Lead plays one note at a time: chords play their top note'
+  )
+  machine.dispose()
+})
+
+test('a held arpeggio while overdubbing goes in for one pass, then the loop plays it', (t) => {
+  const { machine, engine, output } = makeMachine()
+  // A one-bar loop to play over.
+  machine.record()
+  output.advance(0.1)
+  machine.keyDown('a')
+  output.advance(0.2)
+  machine.keyUp('a')
+  output.advance(2.5)
+  machine.record()
+  t.is(machine.looper.state, 'overdub')
+  const bar = machine.looper.loopTicks
+  t.true(bar > 0)
+  machine.toggleArp()
+  machine.toggleHold()
+  machine.keyDown('g')
+  output.advance(0.05)
+  machine.keyUp('g')
+  // Three passes of the loop with the arpeggio held.
+  output.advance(3 * (60 / machine.looper.tempo) * 4 + 0.5)
+  const notes = machine.looper.kept()!.layers.flat()
+  const arpNotes = notes.filter((note) => note.midi === 67)
+  // One pass of sixteenths at most, not three.
+  t.true(arpNotes.length > 4, String(arpNotes.length))
+  t.true(arpNotes.length <= 17, String(arpNotes.length))
+  t.false(engine.arp.active)
+  t.regex(machine.message ?? '', /plays from there now/v)
+  machine.dispose()
 })

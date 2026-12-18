@@ -29,9 +29,9 @@ tSoundKit's key map. What tSynth does differently, on purpose:
 export const KEYS = keyMap({
   record: { label: 'record, close the loop, overdub' },
   playStop: { label: 'play / stop the loop' },
-  takeBackNote: { label: 'take back the last note' },
+  takeBackNote: { label: 'take back the last note, or a clear' },
   takeBackLayer: { label: 'take back the last layer' },
-  bringBack: { label: 'bring back what was taken back' },
+  bringBack: { label: 'bring back what was taken back, or a patch' },
   clear: { label: 'clear the loop (press twice)' },
   tempoDown: { label: 'tempo down (Shift: 5)' },
   tempoUp: { label: 'tempo up (Shift: 5)' },
@@ -48,7 +48,7 @@ export const KEYS = keyMap({
     ],
     label: 'this help',
   },
-  silence: { label: 'silence, or close help' },
+  silence: { label: 'silence, hide problems, or close help' },
   suspend: { label: 'suspend (fg comes back)' },
   quit: { label: 'quit (keeps patches and loop)' },
 })

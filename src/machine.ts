@@ -7,7 +7,14 @@ import {
 } from '@gfargo/tsoundkit/looper'
 import { PATCHES, samePatch, type Patch } from '@gfargo/tsoundkit/patches'
 import type { ArpSettings } from '@gfargo/tsoundkit/arp'
+import {
+  ConfirmTwice,
+  type ConfirmTwiceOptions,
+} from '@gfargo/tsoundkit/confirm'
 import { noteName } from '@gfargo/tsoundkit/instrument'
+import type { KeyEventType } from '@gfargo/tsoundkit/key-tracker'
+import { MessageBoard } from '@gfargo/tsoundkit/messages'
+import { clearedMessage, unclearedMessage } from '@gfargo/tsoundkit/undo'
 import { midiForKey } from './keys.js'
 import type { SynthEngine } from './engine.js'
 import { sectionRows, SECTIONS, nudgeRow, type Section } from './panel.js'
@@ -52,7 +59,21 @@ export type SynthMachineOptions = {
   Told of every change worth saving.
   */
   onStateChange?: (state: SynthState) => void
+  /**
+  Where messages go; a board of its own by default.
+  */
+  messages?: MessageBoard
+  /**
+  For tests: the clock of the "press again" questions.
+  */
+  confirm?: ConfirmTwiceOptions
 }
+
+/**
+The question a key asks before it acts, by the key: \ to clear, Shift+1
+to keep in slot 1, and so on.
+*/
+export type AskKey = 'clear' | `keep${number}`
 
 /**
 A key held down: the notes it started and their recordings.
@@ -89,13 +110,25 @@ export class SynthMachine {
   private readonly listeners = new Set<() => void>()
   private readonly held = new Map<string, HeldKey>()
   private readonly onStateChange: ((state: SynthState) => void) | undefined
-  private messageValue: string | undefined
-  private messageTimer: NodeJS.Timeout | undefined
   /**
-  The slot waiting for a second Shift press to keep the patch there.
+  What tSynth says: notices that fade, and problems that stay until Esc.
   */
-  private keepingIn: number | undefined
-  private clearAsked = false
+  readonly messages: MessageBoard
+  /**
+  "Press again": clearing the loop, and keeping a patch over a slot.
+  */
+  private readonly confirm: ConfirmTwice
+  /**
+  The edited patch V or a number key switched away from, which Ctrl+Y
+  brings back, until the loop has something taken back of its own.
+  */
+  private lost: { patch: Patch; source: PatchSource | undefined } | undefined
+  /**
+  While recording with the arpeggiator holding notes no key holds, the tick
+  its first note went in at: one pass of it goes into the loop, and then
+  the loop plays it.
+  */
+  private latchedFrom: number | undefined
   private readonly stopListening: () => void
   private lastLooperState: LooperState
 
@@ -107,7 +140,19 @@ export class SynthMachine {
     tempo,
     loop,
     onStateChange,
+    messages,
+    confirm,
   }: SynthMachineOptions) {
+    this.messages = messages ?? new MessageBoard()
+    this.confirm = new ConfirmTwice({
+      ...confirm,
+      onCancel: ({ message }) => {
+        // The question lapsed: take it down rather than leave it to fade.
+        if (this.messages.current()?.text === message) {
+          this.messages.clearNotice()
+        }
+      },
+    })
     this.engine = engine
     this.output = output
     this.stateValue = state
@@ -132,11 +177,24 @@ export class SynthMachine {
     engine.onArpNote = ({ midi, velocity, on, off }) => {
       // Notes played unheard stay out of the loop, as in tPiano.
       if (engine.muted || (looper.state !== 'armed' && !looper.recordingNow)) {
-        return
+        this.latchedFrom = undefined
+        return true
       }
 
-      const handle = looper.noteStart(midi, Math.round(velocity * 127), on)
-      looper.noteEnd(handle, off)
+      if (!this.latchedPassDone(on)) {
+        const handle = looper.noteStart(midi, Math.round(velocity * 127), on)
+        looper.noteEnd(handle, off)
+        return true
+      }
+
+      // A whole pass of the held arpeggio is in the loop: the loop plays it
+      // from here, rather than the arpeggiator layering it again each pass.
+      this.latchedFrom = undefined
+      engine.arp.clear()
+      this.say(
+        'The held arpeggio is in the loop: it plays from there now (R or a key starts a new one)'
+      )
+      return false
     }
 
     this.stopListening = looper.listen(() => {
@@ -205,12 +263,38 @@ export class SynthMachine {
       return [...this.engine.arp.notes].toSorted((a, b) => a - b)
     }
 
+    // One voice plays the newest key's top note: only that one lights.
+    if (this.mono) {
+      let newest: HeldKey | undefined
+      for (const key of this.held.values()) {
+        newest = key
+      }
+
+      return newest === undefined ? [] : [Math.max(...newest.notes)]
+    }
+
     const notes: number[] = []
     for (const key of this.held.values()) {
       notes.push(...key.notes)
     }
 
     return notes.toSorted((a, b) => a - b)
+  }
+
+  /**
+  Whether the patch plays one note at a time (mono or legato).
+  */
+  get mono(): boolean {
+    return this.patch.voiceMode !== 'poly'
+  }
+
+  /**
+  What to say when a chord shape meets a patch of one voice, or nothing.
+  */
+  private get chordWarning(): string | undefined {
+    return this.mono && this.stateValue.chord !== undefined
+      ? `${this.patch.name} plays one note at a time: chords play their top note`
+      : undefined
   }
 
   /**
@@ -228,8 +312,11 @@ export class SynthMachine {
     return this.engine.muted
   }
 
+  /**
+  The message line's text now.
+  */
   get message(): string | undefined {
-    return this.messageValue
+    return this.messages.current()?.text
   }
 
   listen(listener: () => void): () => void {
@@ -240,29 +327,17 @@ export class SynthMachine {
   }
 
   /**
-  Show `message` for a few seconds.
+  Say what just happened, for a few seconds. Playing doesn't wipe it.
   */
-  say(message: string | undefined, seconds = 4): void {
-    this.messageValue = message
-    if (this.messageTimer !== undefined) {
-      clearTimeout(this.messageTimer)
-      this.messageTimer = undefined
-    }
+  say(message: string): void {
+    this.messages.notice(message)
+  }
 
-    if (message !== undefined && Number.isFinite(seconds)) {
-      this.messageTimer = setTimeout(() => {
-        this.messageTimer = undefined
-        if (this.messageValue !== message) {
-          return
-        }
-
-        this.messageValue = undefined
-        this.changed()
-      }, seconds * 1000)
-      this.messageTimer.unref?.()
-    }
-
-    this.changed()
+  /**
+  Say what's wrong until Esc, or until `resolve(id)`.
+  */
+  problem(message: string, id?: string): void {
+    this.messages.problem(message, { id })
   }
 
   // Playing
@@ -278,6 +353,8 @@ export class SynthMachine {
     const velocity = loud ? LOUD_VELOCITY : PLAIN_VELOCITY
     const key: HeldKey = { notes, handles: [], loud }
     this.held.set(char, key)
+    // A key pressed ends a held arpeggio's one pass.
+    this.latchedFrom = undefined
     if (this.engine.arpeggiating) {
       this.engine.arpVelocity = velocity / 127
       for (const note of notes) {
@@ -359,7 +436,8 @@ export class SynthMachine {
     this.say(
       chord === undefined
         ? 'Chords off: one note a key'
-        : `Chord shape: ${chord} (C for the next, Shift+C back)`
+        : (this.chordWarning ??
+            `Chord shape: ${chord} (C for the next, Shift+C back)`)
     )
   }
 
@@ -383,6 +461,7 @@ export class SynthMachine {
   }
 
   toggleHold(): void {
+    this.latchedFrom = undefined
     const hold = !this.arp.hold
     this.setArp({ ...this.arp, hold })
     this.say(
@@ -447,15 +526,17 @@ export class SynthMachine {
     const { source } = this.stateValue
     const at = source?.kind === 'factory' ? source.index : steps > 0 ? -1 : 0
     const index = wrap(at + steps, PATCHES.length)
-    this.setPatch({ ...PATCHES[index]! }, { kind: 'factory', index })
-    this.say(`${PATCHES[index]!.name} (${index + 1} of ${PATCHES.length})`)
+    this.switchPatch(
+      { ...PATCHES[index]! },
+      { kind: 'factory', index },
+      `${PATCHES[index]!.name} (${index + 1} of ${PATCHES.length})`
+    )
   }
 
   /**
   Play the patch kept in `slot`.
   */
   loadSlot(slot: number): void {
-    this.keepingIn = undefined
     const patch = this.stateValue.slots[slot]
     if (!patch) {
       this.say(
@@ -464,53 +545,108 @@ export class SynthMachine {
       return
     }
 
-    this.setPatch({ ...patch }, { kind: 'slot', index: slot })
-    this.say(`Slot ${slot + 1}: ${patch.name}`)
+    this.switchPatch(
+      { ...patch },
+      { kind: 'slot', index: slot },
+      `Slot ${slot + 1}: ${patch.name}`
+    )
   }
 
   /**
-  Keep the patch in `slot`. The first press asks; a second keeps it.
+  Play `patch` at once. An edited patch switched away from is kept for
+  Ctrl+Y, and the message says so.
   */
-  keepInSlot(slot: number): void {
+  private switchPatch(patch: Patch, source: PatchSource, said: string): void {
+    const replaced = this.edited
+      ? { patch: this.patch, source: this.stateValue.source }
+      : undefined
+    if (replaced !== undefined) {
+      this.lost = replaced
+    }
+
+    this.setPatch(patch, source)
+    const parts = [said]
+    if (replaced !== undefined) {
+      parts.push(
+        `replaced your edited ${replaced.patch.name}*; Ctrl+Y brings it back`
+      )
+    }
+
+    const warning = this.chordWarning
+    if (warning !== undefined) {
+      parts.push(warning)
+    }
+
+    this.say(parts.join(' · '))
+  }
+
+  /**
+  Keep the patch in `slot`. The first press asks; a second keeps it, within
+  a few seconds and with no other key between.
+  */
+  keepInSlot(slot: number, type?: KeyEventType): void {
     if (slot < 0 || slot >= SLOT_COUNT) {
       return
     }
 
     const there = this.stateValue.slots[slot]
-    if (this.keepingIn !== slot) {
-      this.keepingIn = slot
-      this.say(
-        there
-          ? `Shift+${slot + 1} again to keep this patch in slot ${slot + 1}, over ${there.name}`
-          : `Shift+${slot + 1} again to keep this patch in slot ${slot + 1}`
-      )
-      return
+    const question = there
+      ? `Shift+${slot + 1} again to keep this patch in slot ${slot + 1}, over ${there.name}`
+      : `Shift+${slot + 1} again to keep this patch in slot ${slot + 1}`
+    const asked = this.confirm.ask(
+      `keep${slot}`,
+      question,
+      () => {
+        const slots = [...this.stateValue.slots]
+        slots[slot] = { ...this.patch }
+        this.update({ slots, source: { kind: 'slot', index: slot } })
+        this.say(`Kept ${this.patch.name} in slot ${slot + 1}`)
+      },
+      type
+    )
+    if (asked === 'asked') {
+      this.say(question)
     }
+  }
 
-    this.keepingIn = undefined
-    const slots = [...this.stateValue.slots]
-    slots[slot] = { ...this.patch }
-    this.update({ slots, source: { kind: 'slot', index: slot } })
-    this.say(`Kept ${this.patch.name} in slot ${slot + 1}`)
+  private bringBackPatch(lost: {
+    patch: Patch
+    source: PatchSource | undefined
+  }): void {
+    // Ctrl+Y again swaps back, if the patch it replaces was edited too.
+    this.lost = this.edited
+      ? { patch: this.patch, source: this.stateValue.source }
+      : undefined
+    this.setPatch(lost.patch, lost.source)
+    const warning = this.chordWarning
+    this.say(
+      [`Brought back your edited ${lost.patch.name}*`, warning]
+        .filter(Boolean)
+        .join(' · ')
+    )
   }
 
   // The loop
 
   record(): void {
     this.looper.record()
-    this.clearAsked = false
   }
 
   playStop(): void {
     this.looper.playStop()
-    this.clearAsked = false
   }
 
   takeBackNote(): void {
+    this.lost = undefined
     const undone = this.looper.undoNote()
     const { result } = undone
     if (undone.result === 'unsnapped') {
       this.say(`Put ${notesText(undone.moved)} back where you played them`)
+      return
+    }
+
+    if (undone.result === 'uncleared') {
+      this.say(unclearedMessage('the loop'))
       return
     }
 
@@ -524,6 +660,7 @@ export class SynthMachine {
   }
 
   takeBackLayer(): void {
+    this.lost = undefined
     this.say(
       this.looper.undoLayer()
         ? 'Took back the last layer'
@@ -532,11 +669,22 @@ export class SynthMachine {
   }
 
   /**
-  Bring back the note or layer taken back last, newest first, until a new
-  note is recorded.
+  Bring back the edited patch V or a number key just switched away from;
+  otherwise the note, layer or clear taken back last, newest first, until a
+  new note is recorded.
   */
   bringBack(): void {
+    if (this.lost !== undefined) {
+      this.bringBackPatch(this.lost)
+      return
+    }
+
     const back = this.looper.bringBack()
+    if (back.result === 'cleared') {
+      this.say(clearedMessage('the loop'))
+      return
+    }
+
     this.say(
       back.result === 'note'
         ? `Brought back ${noteName(back.note.midi)}`
@@ -549,23 +697,29 @@ export class SynthMachine {
   }
 
   /**
-  Clear the loop: the first press asks, a second clears.
+  Clear the loop: the first press asks, a second clears, within a few
+  seconds and with no other key between.
   */
-  clear(): void {
+  clear(type?: KeyEventType): void {
     if (!this.looper.hasLoop && this.looper.state === 'stopped') {
+      this.confirm.cancel()
       this.say('There is no loop to clear')
       return
     }
 
-    if (!this.clearAsked) {
-      this.clearAsked = true
+    const asked = this.confirm.ask(
+      'clear',
+      'Press \\ again to clear the loop',
+      () => {
+        this.lost = undefined
+        this.looper.clear()
+        this.say(clearedMessage('the loop'))
+      },
+      type
+    )
+    if (asked === 'asked') {
       this.say('Press \\ again to clear the loop')
-      return
     }
-
-    this.clearAsked = false
-    this.looper.clear()
-    this.say('Cleared the loop')
   }
 
   tempo(steps: number): void {
@@ -651,17 +805,37 @@ export class SynthMachine {
     }
 
     this.engine.silence()
-    this.keepingIn = undefined
-    this.clearAsked = false
+    this.confirm.cancel()
+    // Esc also takes down the problems shown; help still lists them.
+    this.messages.dismiss()
     this.say('Silenced')
   }
 
   /**
-  Forget a pending second press, on any other key.
+  Every key, before it acts: a key other than the one a "press again"
+  question waits for forgets the question. `key` is the question the key
+  asks, if it asks one.
   */
-  otherKey(): void {
-    this.keepingIn = undefined
-    this.clearAsked = false
+  hearKey(key: AskKey | undefined, type?: KeyEventType): void {
+    this.confirm.key(key, type)
+  }
+
+  /**
+  Whether a note the arpeggiator plays at `frame` would go round the loop a
+  second time: it holds notes no key holds (hold), and a whole loop has gone
+  by since the first of them went in. Notes from keys held go in every pass,
+  as played.
+  */
+  private latchedPassDone(frame: number): boolean {
+    const { looper } = this
+    if (this.held.size > 0 || !this.arp.hold) {
+      this.latchedFrom = undefined
+      return false
+    }
+
+    const tick = looper.tickAt(frame)
+    this.latchedFrom ??= tick
+    return looper.loopTicks > 0 && tick - this.latchedFrom >= looper.loopTicks
   }
 
   changed(): void {
@@ -673,9 +847,7 @@ export class SynthMachine {
   dispose(): void {
     this.stopListening()
     this.looper.dispose()
-    if (this.messageTimer !== undefined) {
-      clearTimeout(this.messageTimer)
-    }
+    this.confirm.dispose()
   }
 
   private setPatch(patch: Patch, source: PatchSource | undefined): void {

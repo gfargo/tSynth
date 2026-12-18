@@ -5,24 +5,28 @@ import {
   latencyReason,
   loadSettings,
   mergeOptions,
+  oneOfCheck,
   settingsPath,
   SHARED_SETTINGS,
   type SettingChecks,
   type SettingValues,
 } from '@gfargo/tsoundkit/settings'
 import { MAX_TEMPO, MIN_TEMPO } from '@gfargo/tsoundkit/looper'
+import { THEME_SETTINGS } from '@gfargo/tsoundkit/theme'
 import { DEFAULT_UNDO_STEPS, undoBudgetReason } from '@gfargo/tsoundkit/undo'
 import { outputNameReason } from './output.js'
 
 /**
 What `settings.json` can hold: the settings every app shares, how many
-notes Backspace can take back, and where the export key saves.
+notes Backspace can take back, where the export key saves, and the colour
+theme: auto (from the terminal's background), dark or light.
 */
 export const SETTINGS = {
   ...SHARED_SETTINGS,
   undo: 'number',
   tempo: 'number',
   exportFolder: 'string',
+  theme: 'string',
 } as const
 
 export const defaultSettingsPath = (): string => settingsPath('tsynth')
@@ -81,6 +85,7 @@ const checks: SettingChecks<typeof SETTINGS> = {
   undo: undoBudgetReason,
   tempo: tempoReason,
   exportFolder: (value) => (value.trim() === '' ? 'is empty' : undefined),
+  theme: oneOfCheck(THEME_SETTINGS),
 }
 
 /**

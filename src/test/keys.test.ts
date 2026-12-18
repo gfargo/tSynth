@@ -38,7 +38,8 @@ test('Ctrl+Y brings back, beside Backspace in the help', (t) => {
   t.true(
     loop.some(
       ([key, what]) =>
-        key === 'Ctrl+Y' && what === 'bring back what was taken back'
+        key === 'Ctrl+Y' &&
+        what === 'bring back what was taken back, or a patch'
     )
   )
 })

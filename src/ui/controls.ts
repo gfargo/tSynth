@@ -5,6 +5,7 @@ import {
   type KeyName,
   type KeyPress,
 } from '@gfargo/tsoundkit/keys'
+import { tooSmallAllows } from '@gfargo/tsoundkit/too-small'
 import type { Key } from 'ink'
 import {
   APP_CHARS,
@@ -13,7 +14,7 @@ import {
   sharedAction,
   type SynthAction,
 } from '../keys.js'
-import type { SynthMachine } from '../machine.js'
+import type { AskKey, SynthMachine } from '../machine.js'
 
 type Press = KeyPress<KeyName | 'delete'>
 
@@ -86,8 +87,18 @@ export class Controls {
   Ink's `useInput` arguments. Keys that reached the app in one read, as a
   chord or while a frame was drawing, are taken one at a time.
   */
-  handleInput(input: string, key: Key): void {
+  handleInput(
+    input: string,
+    key: Key,
+    { tooSmall = false }: { tooSmall?: boolean } = {}
+  ): void {
     for (const [each, flags] of splitKeys(input, key)) {
+      // On the too-small screen only Ctrl+C, Ctrl+Z, Esc and releases act:
+      // the rest would change what can't be seen.
+      if (tooSmall && !tooSmallAllows(each, flags)) {
+        continue
+      }
+
       this.handle(normalizeKey(each, flags, { keepDelete: true }))
     }
   }
@@ -97,6 +108,9 @@ export class Controls {
   */
   handle(press: Press): void {
     const { machine } = this.options
+    // Every key first, notes and arrows too: any key but the one a "press
+    // again" question waits for forgets the question.
+    machine.hearKey(askKeyOf(press), press.type)
     const isNote =
       !press.ctrl &&
       !press.meta &&
@@ -141,12 +155,6 @@ export class Controls {
 
     if (repeat && (shared === undefined || !REPEATS.has(shared))) {
       return
-    }
-
-    // A second press that confirms something is the same key again; any
-    // other key forgets the question.
-    if (!this.confirms(press, shared)) {
-      machine.otherKey()
     }
 
     if (shared !== undefined) {
@@ -195,10 +203,6 @@ export class Controls {
     }
   }
 
-  private confirms(press: Press, shared: SynthAction | undefined): boolean {
-    return shared === 'clear' || (press.shift && /^[1-4]$/v.test(press.char))
-  }
-
   private appKey(press: Press): void {
     const { machine } = this.options
     if (press.ctrl || press.meta) {
@@ -208,7 +212,7 @@ export class Controls {
     if (/^[1-4]$/v.test(press.char)) {
       const slot = Number(press.char) - 1
       if (press.shift) {
-        machine.keepInSlot(slot)
+        machine.keepInSlot(slot, press.type)
       } else {
         machine.loadSlot(slot)
       }
@@ -284,7 +288,7 @@ export class Controls {
       }
 
       case 'clear': {
-        machine.clear()
+        machine.clear(press.type)
         break
       }
 
@@ -356,33 +360,34 @@ export class Controls {
     }
 
     if (this.exporting) {
-      machine.say('Still exporting…', 3)
+      machine.say('Still exporting…')
       return
     }
 
+    machine.messages.resolve('export')
     let result: string | Promise<string>
     try {
       result = onExport()
     } catch (error) {
-      machine.say(`Couldn't export: ${(error as Error).message}`, 8)
+      machine.problem(`Couldn't export: ${(error as Error).message}`, 'export')
       return
     }
 
     if (typeof result === 'string') {
-      machine.say(result, 8)
+      machine.say(result)
       return
     }
 
     this.exporting = true
-    machine.say('Exporting…', Infinity)
+    machine.say('Exporting…')
     result
       .then((message) => {
-        machine.say(message, 8)
+        machine.say(message)
       })
       .catch((error: unknown) => {
-        machine.say(
+        machine.problem(
           `Couldn't export: ${error instanceof Error ? error.message : String(error)}`,
-          8
+          'export'
         )
       })
       .finally(() => {
@@ -402,4 +407,22 @@ export class Controls {
       listener()
     }
   }
+}
+
+/**
+The "press again" question a key asks, if it asks one: \ asks to clear the
+loop, Shift+1 to Shift+4 to keep the patch in that slot.
+*/
+export const askKeyOf = (press: Press): AskKey | undefined => {
+  if (press.ctrl || press.meta || press.name !== undefined) {
+    return undefined
+  }
+
+  if (sharedAction(press) === 'clear') {
+    return 'clear'
+  }
+
+  return press.shift && /^[1-4]$/v.test(press.char)
+    ? `keep${Number(press.char) - 1}`
+    : undefined
 }

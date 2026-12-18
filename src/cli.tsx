@@ -5,7 +5,14 @@ import process from 'node:process'
 import { render } from 'ink'
 import { Autosaver } from '@gfargo/tsoundkit/autosave'
 import { FxSend } from '@gfargo/tsoundkit/fx-link'
+import type { SoundState } from '@gfargo/tsoundkit/header'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
+import { runUntilExit } from '@gfargo/tsoundkit/terminal'
+import {
+  detectTheme,
+  setTheme,
+  type ThemeSetting,
+} from '@gfargo/tsoundkit/theme'
 import {
   describeLoop,
   keepLoop,
@@ -35,6 +42,7 @@ import {
   wavProblem,
 } from './export.js'
 import { FLAGS } from './flags.js'
+import { keysFor } from './keys.js'
 import { SynthMachine } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
 import {
@@ -84,13 +92,15 @@ const cli = meow(
 
   Your sounds
     V picks another patch; arrows and Tab change its settings as it
-    plays. Shift+1 to Shift+4 keep it on a number key; the patch you
+    plays. Switching away from a patch you changed says so, and Ctrl+Y
+    brings it back. Shift+1 to Shift+4 keep it on a number key; the patch you
     play, your kept patches and the arpeggiator are saved as you go in
     ${stateFile}
 
   Your loop
     Enter records from your first note. Enter again closes the loop and
     keeps recording over it, a layer each pass; Enter once more just plays.
+    ${keysFor('clear')} twice clears it, and Backspace brings it back.
     The loop is saved as you go in
     ${loopFile}
     and opens, stopped, at the next start: Space plays it. tsynth export
@@ -103,8 +113,8 @@ const cli = meow(
     winget install sox.
 
   Settings
-    Defaults for --output, --stream, --latency, --undo and --tempo can be
-    kept in ${defaultSettingsPath()}
+    Defaults for --output, --stream, --latency, --undo and --tempo, and
+    "theme" (auto, dark or light), can be kept in ${defaultSettingsPath()}
     as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
     where the export key and tsynth export (with no file named) save. Flags typed on the command line win.
 
@@ -119,11 +129,14 @@ const cli = meow(
     A note sounds for as long as you hold its key in a terminal that reports
     key releases (kitty keyboard protocol): kitty, Ghostty, WezTerm, iTerm2,
     Alacritty, foot, Windows Terminal 1.25+ or VS Code. Elsewhere releases
-    are estimated. R holds the arpeggio after you let go.
+    are estimated. R holds the arpeggio after you let go; held while you
+    record over the loop, one pass goes in and the loop plays it.
 
   Colors
-    Set NO_COLOR to draw without colors. Held keys and the picked setting
-    then show in reverse video.
+    tSynth asks the terminal for its background and draws in dark or light
+    colors to suit; "theme": "dark" or "light" in the settings file picks
+    one. Set NO_COLOR to draw without colors. Held keys and the picked
+    setting then show in reverse video.
 ${HELP_SECTIONS.map(
   ([title, keys]) =>
     `\n  Keys: ${title.toLowerCase()}\n${keys
@@ -185,6 +198,13 @@ if (picked !== undefined) {
   }
 }
 
+/**
+What went wrong at start, shown until Esc and listed in the help.
+*/
+const problems: Array<{ text: string; id: string }> = []
+/**
+What to say at start, for a few seconds.
+*/
 const notices: string[] = []
 
 /**
@@ -271,9 +291,12 @@ if (cli.input[0] === 'export') {
 }
 
 const { values: settings, problems: settingsProblems } = readSettings()
-notices.push(...settingsProblems)
+for (const text of settingsProblems) {
+  problems.push({ text, id: text })
+}
+
 if (loaded.problem !== undefined) {
-  notices.push(loaded.problem)
+  problems.push({ text: loaded.problem, id: 'patches' })
 }
 
 const options = startOptions(settings, {
@@ -290,12 +313,15 @@ const loopLock = lockLoop(loopFile)
 if (loopLock.held) {
   process.once('exit', loopLock.release)
 } else {
-  notices.push("Another tSynth is open, so this one's loop isn't kept")
+  problems.push({
+    text: "Another tSynth is open, so this one's loop isn't kept",
+    id: 'loop',
+  })
 }
 
 const kept = cli.flags.fresh || !loopLock.held ? {} : readLoop(loopFile)
 if (kept.problem !== undefined) {
-  notices.push(kept.problem)
+  problems.push({ text: kept.problem, id: 'loop' })
 }
 
 const engine = new SynthEngine(SAMPLE_RATE, state.patch, state.arp)
@@ -307,7 +333,7 @@ const fxSend = cli.flags.fx
       channels: CHANNELS,
     })
   : undefined
-const [{ output, problems }, link] = await Promise.all([
+const [{ output, problems: soundProblems }, link] = await Promise.all([
   openOutput(fxSend ?? engine, {
     prefer: options.output,
     streamCommand: options.stream,
@@ -315,15 +341,16 @@ const [{ output, problems }, link] = await Promise.all([
   }),
   cli.flags.sync
     ? joinOthers(options.tempo ?? kept.loop?.tempo ?? 120).catch(() => {
-        notices.push(
-          "Sync: couldn't reach the other apps, so tSynth plays on its own"
-        )
+        problems.push({
+          text: "Sync: couldn't reach the other apps, so tSynth plays on its own",
+          id: 'sync',
+        })
         return undefined
       })
     : undefined,
 ])
-if (output.kind !== 'stream' && problems.length > 0) {
-  notices.push(`Sound: ${problems.join('; ')}`)
+if (output.kind !== 'stream' && soundProblems.length > 0) {
+  problems.push({ text: `Sound: ${soundProblems.join('; ')}`, id: 'sound' })
 }
 
 engine.heardFrame = () => output.heardFrame()
@@ -335,7 +362,7 @@ let latestState = state
 const saveProblem = (error: Error) =>
   `Couldn't save patches to ${stateFile}: ${error.message}`
 // Replaced once the machine exists, to show the problem on screen.
-let showProblem = (_message: string): void => undefined
+let showProblem = (_message: string, _id: string): void => undefined
 // Saves a moment after a change, and on quit. A file that couldn't be read
 // or copied aside is left alone.
 const saver = new Autosaver({
@@ -343,7 +370,7 @@ const saver = new Autosaver({
   content: () => (loaded.keepFile ? undefined : serializeState(latestState)),
   saved: loaded.isNew ? undefined : serializeState(state),
   onError(error) {
-    showProblem(saveProblem(error))
+    showProblem(saveProblem(error), 'save')
   },
 })
 
@@ -376,7 +403,7 @@ const loopKeeper = loopLock.held
       saved: kept.text,
       broken: kept.broken,
       onError(error) {
-        showProblem(`Couldn't keep the loop: ${error.message}`)
+        showProblem(`Couldn't keep the loop: ${error.message}`, 'keep')
       },
     })
   : undefined
@@ -397,16 +424,25 @@ const sync =
       })
 
 output.onProblem = (message) => {
-  machine.say(message, 30)
+  machine.problem(message, 'sound')
 }
 
 output.onNotice = (message) => {
+  machine.messages.resolve('sound')
   machine.changed()
-  machine.say(message, 6)
+  machine.say(message)
 }
 
-showProblem = (message) => {
-  machine.say(message, 30)
+showProblem = (message, id) => {
+  machine.problem(message, id)
+}
+
+for (const { text, id } of problems) {
+  machine.problem(text, id)
+}
+
+for (const text of notices) {
+  machine.say(text)
 }
 
 // Where the export key saves: the exportFolder setting, or the folder
@@ -442,6 +478,21 @@ const onExport = async (): Promise<string> => {
   return `Saved ${base}.wav and .mid in ${exportFolder}`
 }
 
+/**
+How the sound stands, for the header: it shows only a problem.
+*/
+const soundState = (): SoundState =>
+  output.noPlayer
+    ? { noPlayer: true }
+    : output.name === 'off'
+      ? { off: true }
+      : { player: output.name }
+
+// Light or dark: the theme setting, or else the terminal's background.
+setTheme(
+  await detectTheme({ setting: settings.theme as ThemeSetting | undefined })
+)
+
 // Ink asks the terminal about key-release support as soon as it starts,
 // before its input hook switches the terminal to raw mode. Switching early
 // keeps the terminal's answer from being echoed onto the screen.
@@ -452,8 +503,9 @@ if (process.stdin.isTTY) {
 const app = render(
   <App
     machine={machine}
-    notice={notices.length > 0 ? notices.join('\n') : undefined}
     syncText={sync === undefined ? undefined : (room) => sync.status(room)}
+    fx={fxSend}
+    sound={soundState}
     onExport={onExport}
   />,
   {
@@ -485,18 +537,7 @@ const shutDown = (): boolean => {
   return false
 }
 
-// Closing the terminal window or a kill sends these. Ink restores the
-// terminal on its own; save the patches and the loop before the process
-// ends.
-for (const [signal, code] of [
-  ['SIGHUP', 129],
-  ['SIGTERM', 143],
-] as const) {
-  process.once(signal, () => {
-    app.unmount()
-    process.exit(shutDown() ? code : 1)
-  })
-}
-
-await app.waitUntilExit()
-process.exit(shutDown() ? 0 : 1)
+// However tSynth ends: quitting, Ctrl+C sent as a signal, a closed window,
+// a kill, or an error while drawing. Ink puts the terminal back, then the
+// patches and the loop are saved before the process exits.
+await runUntilExit(app, shutDown)
