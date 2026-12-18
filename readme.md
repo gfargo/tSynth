@@ -97,7 +97,7 @@ Once you change a setting, the patch is your own. `Shift+1` to `Shift+4` keep it
 
 ### Chords and the arpeggiator
 
-`C` puts a chord shape under every note key, so one key plays the whole chord: major, minor, 7, m7, maj7, sus2, sus4, add9, m9, dim, aug, fifths and octaves. `Shift+C` goes back, and going past either end plays single notes again. The header names the chord you're holding, such as `C major` or `A m7`.
+`C` puts a chord shape under every note key, so one key plays the whole chord: major, minor, 7, m7, maj7, sus2, sus4, add9, m9, dim, aug, fifths and octaves. `Shift+C` goes back, and going past either end plays single notes again. The line above the keys names the chord you're holding, such as `C major` or `A m7`, when the window has room for it.
 
 `Q` turns the arpeggiator on: hold some keys, or one key with a chord shape, and it plays their notes one at a time on the beat. Its section in the panel sets the mode (`up`, `down`, `up-down`, `down-up`, the `order` you pressed them in, `random`, or the whole `chord` on each step), the rate (`1/4` to `1/32`, with triplets), how many octaves it climbs (one to four) and the gate, from short to tied. `R` turns on hold, so the arpeggio keeps going after you let go, and the next keys you press start a new one.
 
