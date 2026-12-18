@@ -22,6 +22,12 @@ Room for a level bar beside the value, when a column is this wide.
 */
 const BAR_FROM = 24
 
+/**
+The widest a column needs to be: a row's name, its value and a full level
+bar. Wider columns would only leave a gap.
+*/
+export const MAX_COLUMN = 32
+
 const GAP = 1
 
 /**
@@ -81,6 +87,10 @@ export type PanelLayout = {
   */
   readonly pages: number
   readonly page: number
+  /**
+  The sections on the other pages, which Tab reaches, in order.
+  */
+  readonly hidden: Section[]
 }
 
 /**
@@ -105,8 +115,11 @@ export const packColumns = (height: number): Section[][] => {
 
 /**
 How the panel fits in `width` by `height`: in as few columns as keep it
-that short, so each is as wide as it can be, or, when it can't be that
-short, a page of columns at a time, the focused section's page.
+that short, but none wider than a row needs, so a wide window spreads the
+sections out instead of leaving a gap; or, when it can't be that short, a
+page of columns at a time, the focused section's page, with a line under
+them saying what Tab reaches on the others. Every page has the same
+columns, so nothing moves sideways as Tab turns them.
 */
 export const panelLayout = (
   width: number,
@@ -121,22 +134,46 @@ export const panelLayout = (
     Math.floor((width - GAP * (count - 1)) / count)
   for (let count = 1; count <= most; count++) {
     const columns = panelColumns(count)
-    if (Math.max(...columns.map((run) => columnHeight(run))) <= height) {
-      return { columns, columnWidth: widthFor(count), pages: 1, page: 0 }
+    if (
+      Math.max(...columns.map((run) => columnHeight(run))) <= height &&
+      (count === most || widthFor(count) <= MAX_COLUMN)
+    ) {
+      return {
+        columns,
+        columnWidth: Math.min(MAX_COLUMN, widthFor(count)),
+        pages: 1,
+        page: 0,
+        hidden: [],
+      }
     }
   }
 
-  const packed = packColumns(height)
+  // One line goes to saying what the other pages hold.
+  const packed = packColumns(Math.max(1, height - 1))
   const pages = Math.ceil(packed.length / most)
   const at = packed.findIndex((run) => run.includes(focus))
   const page = Math.floor(at / most)
+  const columns = packed.slice(page * most, (page + 1) * most)
+  const shown = new Set(columns.flat())
   return {
-    columns: packed.slice(page * most, (page + 1) * most),
-    columnWidth: widthFor(most),
+    columns,
+    columnWidth: Math.min(MAX_COLUMN, widthFor(most)),
     pages,
     page,
+    hidden: SECTIONS.filter((section) => !shown.has(section)),
   }
 }
+
+/**
+The line under a panel that takes more than one page: which page this is,
+and the sections Tab reaches on the others.
+*/
+export const pageStrip = (layout: PanelLayout): string =>
+  layout.pages > 1
+    ? `${layout.page + 1}/${layout.pages}  Tab → ${layout.hidden
+        .map((section) => sectionTitle(section))
+        .join(', ')}`
+    : ''
 
 /**
 A level as a bar `width` characters wide, in eighths.
@@ -183,25 +220,33 @@ section's title is lit and its picked row shown in reverse.
 */
 export default function Panel(props: PanelProps) {
   const layout = panelLayout(props.width, props.height, props.focus)
+  const strip = pageStrip(layout)
   return (
-    <Box flexDirection="row" gap={GAP}>
-      {layout.columns.map((run) => (
-        <Box
-          key={run.join(',')}
-          flexDirection="column"
-          width={layout.columnWidth}
-          gap={1}
-        >
-          {run.map((section) => (
-            <SectionBox
-              key={section}
-              {...props}
-              section={section}
-              width={layout.columnWidth}
-            />
-          ))}
-        </Box>
-      ))}
+    <Box flexDirection="column">
+      <Box flexDirection="row" gap={GAP}>
+        {layout.columns.map((run) => (
+          <Box
+            key={run.join(',')}
+            flexDirection="column"
+            width={layout.columnWidth}
+            gap={1}
+          >
+            {run.map((section) => (
+              <SectionBox
+                key={section}
+                {...props}
+                section={section}
+                width={layout.columnWidth}
+              />
+            ))}
+          </Box>
+        ))}
+      </Box>
+      {strip === '' ? null : (
+        <Text dimColor wrap="truncate-end">
+          {`  ${strip}`}
+        </Text>
+      )}
     </Box>
   )
 }

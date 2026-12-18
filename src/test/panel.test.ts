@@ -5,7 +5,9 @@ import { arpText, nudgeArp, nudgeRow, SECTIONS, sectionRows } from '../panel.js'
 import {
   columnHeight,
   levelBar,
+  MAX_COLUMN,
   packColumns,
+  pageStrip,
   panelLayout,
 } from '../ui/panel.js'
 
@@ -58,6 +60,24 @@ test('a small window pages through, showing the focused section', (t) => {
   }
 
   t.deepEqual(packColumns(9).flat(), [...SECTIONS])
+})
+
+test('a big window spreads the sections out rather than leave a gap', (t) => {
+  const layout = panelLayout(118, 29, 'oscillators')
+  t.is(layout.pages, 1)
+  t.true(layout.columns.length >= 4)
+  t.true(layout.columnWidth <= MAX_COLUMN)
+})
+
+test('a panel on more than one page says so, and what Tab reaches', (t) => {
+  const layout = panelLayout(58, 15, 'oscillators')
+  t.true(layout.pages > 1)
+  t.deepEqual(layout.hidden, ['voice', 'arp'])
+  t.is(pageStrip(layout), '1/2  Tab → voice, arpeggiator')
+  // Every page has the same columns.
+  const last = panelLayout(58, 15, 'arp')
+  t.is(last.columnWidth, layout.columnWidth)
+  t.is(pageStrip(panelLayout(118, 29, 'arp')), '')
 })
 
 test('a level bar is as wide as asked', (t) => {
