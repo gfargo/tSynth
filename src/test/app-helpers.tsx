@@ -94,3 +94,23 @@ export const renderSized = (
     },
   }
 }
+
+/**
+Whether `check` comes true within `ms`, polling, for frames that a busy
+machine draws late.
+*/
+export const eventually = async (
+  check: () => boolean,
+  ms = 2000
+): Promise<boolean> => {
+  for (let waited = 0; waited < ms; waited += 10) {
+    if (check()) {
+      return true
+    }
+
+    // eslint-disable-next-line no-await-in-loop
+    await delay(10)
+  }
+
+  return check()
+}

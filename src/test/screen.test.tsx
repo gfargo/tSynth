@@ -1,7 +1,7 @@
 import test from 'ava'
 import React from 'react'
 import App, { RELEASES_NOTICE } from '../ui/app.js'
-import { delay, renderSized } from './app-helpers.js'
+import { delay, eventually, renderSized } from './app-helpers.js'
 import { makeMachine } from './helpers.js'
 
 /*
@@ -108,15 +108,19 @@ test('the too-small screen says the loop plays on only while it does, and keys w
 test('"releases estimated" is said once, not kept in the header', async (t) => {
   const { machine } = makeMachine()
   const app = renderSized(<App machine={machine} />, 80, 24)
+  t.teardown(() => {
+    app.unmount()
+    machine.dispose()
+  })
   await delay(20)
   // A plain terminal: a key with no release reported.
-  app.stdin.write('=')
-  await delay(20)
+  app.stdin.write('a')
+  t.true(
+    await eventually(() => app.frame().includes('Key releases are estimated'))
+  )
   const frame = app.frame()
   t.notRegex(frame.split('\n', 1)[0] ?? '', /releases/v)
   t.false(machine.messages.notice(RELEASES_NOTICE, { once: 'releases' }))
-  app.unmount()
-  machine.dispose()
 })
 
 test('a problem shows with "!" and is listed again in the help', async (t) => {

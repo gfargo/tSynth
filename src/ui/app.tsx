@@ -178,12 +178,16 @@ export default function App({
     [controls]
   )
 
-  // Said once, as a notice, rather than kept in the header.
+  // Said once, as a notice, rather than kept in the header: once the line
+  // is free, so it doesn't hide what the key that showed it did.
   useEffect(() => {
-    if (keyRelease === 'estimated') {
-      machine.messages.notice(RELEASES_NOTICE, { once: 'releases' })
+    if (keyRelease === 'estimated' && message === undefined) {
+      machine.messages.notice(RELEASES_NOTICE, {
+        once: 'releases',
+        short: 'Key releases are estimated here',
+      })
     }
-  }, [keyRelease, machine])
+  }, [keyRelease, machine, message])
 
   const width = columns > 0 ? columns : 80
   const height = rows > 0 ? rows : 24
