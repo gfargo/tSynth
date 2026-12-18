@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0](https://github.com/gfargo/tSynth/compare/v0.6.1...v0.7.0) (2026-12-18)
+
+
+### 🌟 New Features
+
+* review pass: lost patch edits come back with Ctrl+Y, undoable clears, panel paging, arp Hold records one pass, mono chords light their top note, light theme ([45b3aba](https://github.com/gfargo/tSynth/commit/45b3aba752561b7567cd45a6efe4598cef568ab6))
+
+
+### 🐞 Bug Fixes
+
+* no stuck notes on a voice-mode change; question keys expire; header and no-player problems ([45b3aba](https://github.com/gfargo/tSynth/commit/45b3aba752561b7567cd45a6efe4598cef568ab6))
+
 ## [0.6.1](https://github.com/gfargo/tSynth/compare/v0.6.0...v0.6.1) (2026-12-18)
 
 
