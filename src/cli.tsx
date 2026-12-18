@@ -42,6 +42,7 @@ import {
   wavProblem,
 } from './export.js'
 import { FLAGS } from './flags.js'
+import { keysFor } from './keys.js'
 import { SynthMachine } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
 import {
@@ -91,13 +92,15 @@ const cli = meow(
 
   Your sounds
     V picks another patch; arrows and Tab change its settings as it
-    plays. Shift+1 to Shift+4 keep it on a number key; the patch you
+    plays. Switching away from a patch you changed says so, and Ctrl+Y
+    brings it back. Shift+1 to Shift+4 keep it on a number key; the patch you
     play, your kept patches and the arpeggiator are saved as you go in
     ${stateFile}
 
   Your loop
     Enter records from your first note. Enter again closes the loop and
     keeps recording over it, a layer each pass; Enter once more just plays.
+    ${keysFor('clear')} twice clears it, and Backspace brings it back.
     The loop is saved as you go in
     ${loopFile}
     and opens, stopped, at the next start: Space plays it. tsynth export
@@ -126,7 +129,8 @@ const cli = meow(
     A note sounds for as long as you hold its key in a terminal that reports
     key releases (kitty keyboard protocol): kitty, Ghostty, WezTerm, iTerm2,
     Alacritty, foot, Windows Terminal 1.25+ or VS Code. Elsewhere releases
-    are estimated. R holds the arpeggio after you let go.
+    are estimated. R holds the arpeggio after you let go; held while you
+    record over the loop, one pass goes in and the loop plays it.
 
   Colors
     tSynth asks the terminal for its background and draws in dark or light

@@ -54,17 +54,17 @@ Notes sit on the middle letter row, laid out like a piano as in tPiano: `A` is C
 | `←` `→` (`Shift`: further)                  | Change it                                               |
 | `Enter`                                     | Record, close the loop, overdub                         |
 | `Space`                                     | Play or stop the loop                                   |
-| `Backspace`                                 | Take back the last note                                 |
+| `Backspace`                                 | Take back the last note, or a clear                     |
 | `Delete` (or `Shift+Backspace`)             | Take back the last layer                                |
-| `Ctrl+Y`                                    | Bring back what was taken back                          |
+| `Ctrl+Y`                                    | Bring back what was taken back, or an edited patch      |
 | `\`                                         | Clear the loop (press twice)                            |
 | `-` `=` (`Shift`: ±5) / `0`                 | Tempo down, up / tap the tempo                          |
 | `5` / `8`                                   | Click on or off / grid for the notes you record next    |
 | `*` (`Shift`+`8`)                           | Snap the notes already in the loop to that grid         |
 | `M`                                         | Mute all sound, or bring it back                        |
 | `9`                                         | Export the loop as WAV and MIDI                         |
-| `?` (or `/`)                                | Show or hide the help                                   |
-| `Esc`                                       | Silence everything, or close the help                   |
+| `?` (or `/`)                                | Show or hide the help (`↑` `↓` or `PgUp` `PgDn` page)   |
+| `Esc`                                       | Silence everything, hide problems, or close the help    |
 | `Ctrl+Z`                                    | Suspend to the shell (`fg` brings it back)              |
 | `Ctrl+C`                                    | Quit (your patches and loop are saved)                  |
 
@@ -72,7 +72,7 @@ The keys tSynth shares with [tPiano](https://github.com/gfargo/tPiano), [tDrums]
 
 ### Patches and the panel
 
-The panel shows the patch you're playing, one section at a time in a narrow window and side by side in a wide one: oscillators, filter, filter envelope, amp envelope, LFO, voice and arpeggiator. `Tab` moves between sections, `↑` `↓` pick a setting and `←` `→` change it while you play, with `Shift` for bigger steps. The picked setting is highlighted, and the header marks a patch you've changed with `*`.
+The panel shows the patch you're playing, one section at a time in a narrow window and side by side in a wide one: oscillators, filter, filter envelope, amp envelope, LFO, voice and arpeggiator. `Tab` moves between sections, `↑` `↓` pick a setting and `←` `→` change it while you play, with `Shift` for bigger steps. The picked setting is highlighted, and the header marks a patch you've changed with `*`. When the window is too small for every section, a line under the panel says which page you're on and what `Tab` reaches on the others, such as `1/2  Tab → voice, arpeggiator`.
 
 `V` and `Shift+V` step through the patches tSynth comes with (`tsynth patches` lists them):
 
@@ -93,21 +93,23 @@ The panel shows the patch you're playing, one section at a time in a narrow wind
 | Arp Pluck   | A tight pluck made for the arpeggiator                         |
 | Organ       | Sines and a sub, with a little tremolo                         |
 
-Once you change a setting, the patch is your own. `Shift+1` to `Shift+4` keep it on a number key (press twice to replace one already there), and `1`–`4` bring it back. The patch you play, your kept patches and the arpeggiator are saved as you go.
+Once you change a setting, the patch is your own. `V` and `1`–`4` still switch at once; switching away from a patch you've changed says so, such as `replaced your edited Warm Pad*`, and `Ctrl+Y` brings it back. `Shift+1` to `Shift+4` keep it on a number key (press twice to replace one already there), and `1`–`4` bring it back. The patch you play, your kept patches and the arpeggiator are saved as you go.
 
 ### Chords and the arpeggiator
 
 `C` puts a chord shape under every note key, so one key plays the whole chord: major, minor, 7, m7, maj7, sus2, sus4, add9, m9, dim, aug, fifths and octaves. `Shift+C` goes back, and going past either end plays single notes again. The line above the keys names the chord you're holding, such as `C major` or `A m7`, when the window has room for it.
 
-`Q` turns the arpeggiator on: hold some keys, or one key with a chord shape, and it plays their notes one at a time on the beat. Its section in the panel sets the mode (`up`, `down`, `up-down`, `down-up`, the `order` you pressed them in, `random`, or the whole `chord` on each step), the rate (`1/4` to `1/32`, with triplets), how many octaves it climbs (one to four) and the gate, from short to tied. `R` turns on hold, so the arpeggio keeps going after you let go, and the next keys you press start a new one.
+`Q` turns the arpeggiator on: hold some keys, or one key with a chord shape, and it plays their notes one at a time on the beat. Its section in the panel sets the mode (`up`, `down`, `up-down`, `down-up`, the `order` you pressed them in, `random`, or the whole `chord` on each step), the rate (`1/4` to `1/32`, with triplets), how many octaves it climbs (one to four) and the gate, from short to tied. `R` turns on hold, so the arpeggio keeps going after you let go, and the next keys you press start a new one. Held while you record over the loop, one pass of the arpeggio goes in, then the arpeggiator lets go and the loop plays it, rather than stacking another copy every pass.
+
+Mono and legato patches (Saw Lead, Square Lead, Acid, Sub Bass, Wobble) play one note at a time: with a chord shape on, a key plays the chord's top note, only that key lights, and tSynth says so.
 
 ### Looping
 
-Press `Enter`, and recording starts from your first note. Press `Enter` again to close the loop: it plays back from the top and keeps recording over itself, a layer each pass. Press `Enter` once more to just play it. `Space` plays and stops the loop, `Backspace` takes back the last note and `Delete` (or `Shift+Backspace`) the last layer. `Ctrl+Y` brings back what was taken back, newest first, until you record a new note. The header shows where the loop is and how many layers it has, such as `● 1.2 of 2 bars overdub 2 layers`.
+Press `Enter`, and recording starts from your first note. Press `Enter` again to close the loop: it plays back from the top and keeps recording over itself, a layer each pass. Press `Enter` once more to just play it. `Space` plays and stops the loop, `Backspace` takes back the last note and `Delete` (or `Shift+Backspace`) the last layer. `Ctrl+Y` brings back what was taken back, newest first, until you record a new note. `\` clears the loop when pressed twice within a few seconds (any other key forgets the question), and `Backspace` brings a cleared loop back. The header shows where the loop is and how many layers it has, such as `● 1.2 of 2 bars overdub 2 layers`.
 
 ![Overdubbing on a two-bar loop with the Pluck patch](media/tsynth-loop.svg)
 
-The loop is saved as you go, and opens, stopped, the next time you start tSynth: `Space` plays it. `--fresh` starts without it, and it stays kept until you record a new one. `8` picks a grid the notes you record next snap to, and `5` turns the click on. Changing the grid leaves notes already recorded where they are; `*` (`Shift`+`8`) snaps those to the grid too, keeping their lengths, as if you'd played them on it. `Backspace` puts them back where you played them, and `Ctrl+Y` snaps them again.
+The loop is saved as you go, and opens, stopped, the next time you start tSynth: `Space` plays it. `--fresh` starts without it, and it stays kept until you record a new one. `8` picks a grid the notes you record next snap to, and `5` turns the click off and on (the header says `click off` while it is off). Changing the grid leaves notes already recorded where they are; `*` (`Shift`+`8`) snaps those to the grid too, keeping their lengths, as if you'd played them on it. `Backspace` puts them back where you played them, and `Ctrl+Y` snaps them again.
 
 Press `?` at any time for the full list of keys. tSynth needs at least 40×18; anything smaller shows a note asking for more room while the sound keeps playing.
 
@@ -139,7 +141,8 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 {
   "output": "sox",
   "latency": 0.062,
-  "exportFolder": "~/Music"
+  "exportFolder": "~/Music",
+  "theme": "light"
 }
 ```
 
@@ -151,6 +154,7 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 | `undo`         | `--undo`    | Notes `Backspace` can take back, 0 to 1000                                                                                     |
 | `tempo`        | `--tempo`   | Tempo in BPM, 40 to 240                                                                                                        |
 | `exportFolder` |             | Where the export key and `tsynth export` with no file name save (the folder you started in unless set; made if it isn't there) |
+| `theme`        |             | `auto` (the default: from the terminal's background), `dark` or `light`                                                        |
 
 Every key is optional, and a flag typed on the command line wins over the file.
 
@@ -185,13 +189,13 @@ npx @gfargo/tfx   # in one terminal
 tsynth            # in another
 ```
 
-Nothing changes while tFx isn't running; tSynth plays as it always did and finds tFx when it starts. `--no-fx` turns the sending off.
+While tFx plays tSynth, the header says so, such as `→ tFx Dub`. Nothing changes while tFx isn't running; tSynth plays as it always did and finds tFx when it starts. `--no-fx` turns the sending off.
 
 ## Key releases and your terminal
 
-tSynth uses the [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/) to learn when you let go of a note, so a held note sounds as long as you hold it. kitty, Ghostty, foot, Alacritty, WezTerm (with `enable_kitty_keyboard = true`), iTerm2 3.5 or newer, Windows Terminal 1.25 or newer and VS Code's terminal report releases. Everywhere else, every note still plays; tSynth estimates the release from your keyboard's auto-repeat. `R` holds an arpeggio however your terminal reports keys.
+tSynth uses the [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/) to learn when you let go of a note, so a held note sounds as long as you hold it. kitty, Ghostty, foot, Alacritty, WezTerm (with `enable_kitty_keyboard = true`), iTerm2 3.5 or newer, Windows Terminal 1.25 or newer and VS Code's terminal report releases. Everywhere else, every note still plays; tSynth estimates the release from your keyboard's auto-repeat, and says so once when it starts to. `R` holds an arpeggio however your terminal reports keys.
 
-Set `NO_COLOR` to draw without colors. Held keys and the picked setting then show in reverse video.
+tSynth asks the terminal for its background and draws in colors that read on it, dark or light; `"theme"` in the settings file picks one. Set `NO_COLOR` to draw without colors. Held keys and the picked setting then show in reverse video.
 
 ## Sound
 
