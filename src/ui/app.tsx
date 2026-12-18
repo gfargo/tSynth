@@ -3,10 +3,9 @@ import React, {
   useEffect,
   useMemo,
   useReducer,
-  useState,
   useSyncExternalStore,
 } from 'react'
-import { Box, Text } from '@gfargo/tsoundkit/ink'
+import { Box, MessageLine, Text, useMessages } from '@gfargo/tsoundkit/ink'
 import { noteName } from '@gfargo/tsoundkit/instrument'
 import type { Looper } from '@gfargo/tsoundkit/looper'
 import { barWait, type BarWait } from '@gfargo/tsoundkit/sync'
@@ -42,11 +41,6 @@ export type AppProps = {
   `--sync`.
   */
   readonly syncText?: (room: number) => string
-  readonly notice?: string
-  /**
-  How long the start-up notice stays, in seconds. Any key clears it sooner.
-  */
-  readonly noticeSeconds?: number
 }
 
 /**
@@ -82,14 +76,9 @@ const useMachine = (machine: SynthMachine): void => {
   }, [busy])
 }
 
-export default function App({
-  machine,
-  onExport,
-  syncText,
-  notice,
-  noticeSeconds = 10,
-}: AppProps) {
+export default function App({ machine, onExport, syncText }: AppProps) {
   useMachine(machine)
+  const message = useMessages(machine.messages)
   const { exit, suspendTerminal } = useApp()
   const controls = useMemo(
     () =>
@@ -126,24 +115,7 @@ export default function App({
     [controls]
   )
 
-  // The start-up notice is for the first moments only: it goes after a
-  // while or at the first key.
-  const [showNotice, setShowNotice] = useState(notice !== undefined)
-  useEffect(() => {
-    if (!showNotice) {
-      return
-    }
-
-    const timer = setTimeout(() => {
-      setShowNotice(false)
-    }, noticeSeconds * 1000)
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [showNotice, noticeSeconds])
-
   useInput((input, key) => {
-    setShowNotice(false)
     controls.handleInput(input, key)
   })
 
@@ -163,7 +135,6 @@ export default function App({
 
   const inner = width - 2
   const { state } = machine
-  const message = showNotice && notice !== undefined ? notice : machine.message
   // Header, play line, keyboard (2), message and footer.
   const fixed = 7
   const spare = height - fixed
@@ -217,9 +188,7 @@ export default function App({
         </Box>
       )}
       <Box flexDirection="column" flexShrink={0}>
-        <Text wrap="truncate-end" color={COLORS.accent}>
-          {message ?? ' '}
-        </Text>
+        <MessageLine message={message} width={inner} />
         <Text dimColor wrap="truncate-end">
           {footerText(showHelp, inner)}
         </Text>

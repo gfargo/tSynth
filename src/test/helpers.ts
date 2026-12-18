@@ -72,3 +72,44 @@ export const makeMachine = (
   })
   return { machine, engine, output, saved }
 }
+
+/**
+A clock for "press again" questions that moves only when a test says so.
+*/
+export class FakeClock {
+  time = 0
+  private timers: Array<{ at: number; run: () => void; id: number }> = []
+  private nextId = 1
+
+  readonly options = {
+    now: () => this.time,
+    setTimer: (run: () => void, ms: number) => {
+      const id = this.nextId++
+      this.timers.push({ at: this.time + ms, run, id })
+      return id as unknown as ReturnType<typeof setTimeout>
+    },
+    clearTimer: (timer: ReturnType<typeof setTimeout>) => {
+      this.timers = this.timers.filter(
+        (each) => each.id !== (timer as unknown as number)
+      )
+    },
+  }
+
+  /**
+  Move on `ms`, running the timers that come due.
+  */
+  tick(ms: number): void {
+    this.time += ms
+    for (;;) {
+      const due = this.timers
+        .filter((each) => each.at <= this.time)
+        .toSorted((a, b) => a.at - b.at)[0]
+      if (due === undefined) {
+        return
+      }
+
+      this.timers = this.timers.filter((each) => each !== due)
+      due.run()
+    }
+  }
+}

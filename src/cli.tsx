@@ -186,6 +186,13 @@ if (picked !== undefined) {
   }
 }
 
+/**
+What went wrong at start, shown until Esc and listed in the help.
+*/
+const problems: Array<{ text: string; id: string }> = []
+/**
+What to say at start, for a few seconds.
+*/
 const notices: string[] = []
 
 /**
@@ -272,9 +279,12 @@ if (cli.input[0] === 'export') {
 }
 
 const { values: settings, problems: settingsProblems } = readSettings()
-notices.push(...settingsProblems)
+for (const text of settingsProblems) {
+  problems.push({ text, id: text })
+}
+
 if (loaded.problem !== undefined) {
-  notices.push(loaded.problem)
+  problems.push({ text: loaded.problem, id: 'patches' })
 }
 
 const options = startOptions(settings, {
@@ -291,12 +301,15 @@ const loopLock = lockLoop(loopFile)
 if (loopLock.held) {
   process.once('exit', loopLock.release)
 } else {
-  notices.push("Another tSynth is open, so this one's loop isn't kept")
+  problems.push({
+    text: "Another tSynth is open, so this one's loop isn't kept",
+    id: 'loop',
+  })
 }
 
 const kept = cli.flags.fresh || !loopLock.held ? {} : readLoop(loopFile)
 if (kept.problem !== undefined) {
-  notices.push(kept.problem)
+  problems.push({ text: kept.problem, id: 'loop' })
 }
 
 const engine = new SynthEngine(SAMPLE_RATE, state.patch, state.arp)
@@ -308,7 +321,7 @@ const fxSend = cli.flags.fx
       channels: CHANNELS,
     })
   : undefined
-const [{ output, problems }, link] = await Promise.all([
+const [{ output, problems: soundProblems }, link] = await Promise.all([
   openOutput(fxSend ?? engine, {
     prefer: options.output,
     streamCommand: options.stream,
@@ -316,15 +329,16 @@ const [{ output, problems }, link] = await Promise.all([
   }),
   cli.flags.sync
     ? joinOthers(options.tempo ?? kept.loop?.tempo ?? 120).catch(() => {
-        notices.push(
-          "Sync: couldn't reach the other apps, so tSynth plays on its own"
-        )
+        problems.push({
+          text: "Sync: couldn't reach the other apps, so tSynth plays on its own",
+          id: 'sync',
+        })
         return undefined
       })
     : undefined,
 ])
-if (output.kind !== 'stream' && problems.length > 0) {
-  notices.push(`Sound: ${problems.join('; ')}`)
+if (output.kind !== 'stream' && soundProblems.length > 0) {
+  problems.push({ text: `Sound: ${soundProblems.join('; ')}`, id: 'sound' })
 }
 
 engine.heardFrame = () => output.heardFrame()
@@ -336,7 +350,7 @@ let latestState = state
 const saveProblem = (error: Error) =>
   `Couldn't save patches to ${stateFile}: ${error.message}`
 // Replaced once the machine exists, to show the problem on screen.
-let showProblem = (_message: string): void => undefined
+let showProblem = (_message: string, _id: string): void => undefined
 // Saves a moment after a change, and on quit. A file that couldn't be read
 // or copied aside is left alone.
 const saver = new Autosaver({
@@ -344,7 +358,7 @@ const saver = new Autosaver({
   content: () => (loaded.keepFile ? undefined : serializeState(latestState)),
   saved: loaded.isNew ? undefined : serializeState(state),
   onError(error) {
-    showProblem(saveProblem(error))
+    showProblem(saveProblem(error), 'save')
   },
 })
 
@@ -377,7 +391,7 @@ const loopKeeper = loopLock.held
       saved: kept.text,
       broken: kept.broken,
       onError(error) {
-        showProblem(`Couldn't keep the loop: ${error.message}`)
+        showProblem(`Couldn't keep the loop: ${error.message}`, 'keep')
       },
     })
   : undefined
@@ -398,16 +412,25 @@ const sync =
       })
 
 output.onProblem = (message) => {
-  machine.say(message, 30)
+  machine.problem(message, 'sound')
 }
 
 output.onNotice = (message) => {
+  machine.messages.resolve('sound')
   machine.changed()
-  machine.say(message, 6)
+  machine.say(message)
 }
 
-showProblem = (message) => {
-  machine.say(message, 30)
+showProblem = (message, id) => {
+  machine.problem(message, id)
+}
+
+for (const { text, id } of problems) {
+  machine.problem(text, id)
+}
+
+for (const text of notices) {
+  machine.say(text)
 }
 
 // Where the export key saves: the exportFolder setting, or the folder
@@ -453,7 +476,6 @@ if (process.stdin.isTTY) {
 const app = render(
   <App
     machine={machine}
-    notice={notices.length > 0 ? notices.join('\n') : undefined}
     syncText={sync === undefined ? undefined : (room) => sync.status(room)}
     onExport={onExport}
   />,

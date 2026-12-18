@@ -2,7 +2,7 @@ import test from 'ava'
 import type { Key } from 'ink'
 import { PATCHES } from '@gfargo/tsoundkit/patches'
 import { Controls } from '../ui/controls.js'
-import { makeMachine } from './helpers.js'
+import { FakeClock, makeMachine } from './helpers.js'
 
 // What Ink reports for a plain character.
 const NO_KEY: Key = {
@@ -35,15 +35,19 @@ const key = (
 ) => ({ char, name: undefined, shift, ctrl: false, meta: false, type })
 
 const setup = (onExport?: () => string | Promise<string>) => {
-  const made = makeMachine()
+  const clock = new FakeClock()
+  const made = makeMachine(undefined, { confirm: clock.options })
   const controls = new Controls({ machine: made.machine, onExport })
+  // Typed as a person types, a moment apart, so no two presses look like a
+  // held key's auto-repeat.
   const type = (...inputs: string[]) => {
     for (const input of inputs) {
       controls.handleInput(input, NO_KEY)
+      clock.tick(200)
     }
   }
 
-  return { ...made, controls, type }
+  return { ...made, controls, type, clock }
 }
 
 test('Shift and a number keeps the patch; the number plays it', (t) => {
@@ -61,6 +65,50 @@ test('another key between the two presses keeps nothing', (t) => {
   const { machine, type } = setup()
   type('@', 'x', '@')
   t.is(machine.state.slots[1], undefined)
+})
+
+test('a note key or an arrow between the two presses forgets the question too', (t) => {
+  const { machine, controls, type } = setup()
+  type('@')
+  t.regex(machine.message ?? '', /again to keep/v)
+  type('a')
+  t.is(machine.message, undefined)
+  type('@')
+  t.is(machine.state.slots[1], undefined)
+  controls.handle({ ...key('', 'press'), name: 'up' })
+  type('@')
+  t.is(machine.state.slots[1], undefined)
+})
+
+test('the question lapses after a few seconds', (t) => {
+  const { machine, output, type, clock } = setup()
+  machine.record()
+  machine.keyDown('a')
+  output.advance(0.5)
+  machine.keyUp('a')
+  machine.record()
+  type('\\')
+  t.regex(machine.message ?? '', /Press \\ again/v)
+  clock.tick(3000)
+  t.is(machine.message, undefined)
+  type('\\')
+  t.true(machine.looper.hasLoop)
+})
+
+test('a held \\ repeating in a plain terminal never clears', (t) => {
+  const { machine, output, controls, clock } = setup()
+  machine.record()
+  machine.keyDown('a')
+  output.advance(0.5)
+  machine.keyUp('a')
+  machine.record()
+  for (let index = 0; index < 10; index++) {
+    controls.handleInput('\\', NO_KEY)
+    clock.tick(30)
+  }
+
+  clock.tick(500)
+  t.true(machine.looper.hasLoop)
 })
 
 test('Shift steps back through chords and patches', (t) => {

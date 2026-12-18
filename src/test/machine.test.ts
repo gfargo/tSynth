@@ -98,9 +98,9 @@ test('Shift and a number keeps the patch on the second press', (t) => {
   const { machine } = makeMachine()
   machine.loadSlot(0)
   t.regex(machine.message ?? '', /Slot 1 is empty/v)
-  machine.keepInSlot(0)
+  machine.keepInSlot(0, 'press')
   t.is(machine.state.slots[0], undefined)
-  machine.keepInSlot(0)
+  machine.keepInSlot(0, 'press')
   t.is(machine.state.slots[0]?.name, machine.patch.name)
   machine.nextPatch(1)
   machine.loadSlot(0)
@@ -110,9 +110,9 @@ test('Shift and a number keeps the patch on the second press', (t) => {
 
 test('another key between the two presses keeps nothing', (t) => {
   const { machine } = makeMachine()
-  machine.keepInSlot(1)
-  machine.otherKey()
-  machine.keepInSlot(1)
+  machine.keepInSlot(1, 'press')
+  machine.hearKey(undefined, 'press')
+  machine.keepInSlot(1, 'press')
   t.is(machine.state.slots[1], undefined)
 })
 
@@ -170,11 +170,11 @@ test('clearing the loop asks first', (t) => {
   output.advance(0.5)
   machine.keyUp('a')
   machine.record()
-  machine.clear()
+  machine.clear('press')
   t.true(machine.looper.hasLoop)
-  machine.clear()
+  machine.clear('press')
   t.false(machine.looper.hasLoop)
-  t.is(machine.message, 'Cleared the loop')
+  t.regex(machine.message ?? '', /^Cleared the loop/v)
   machine.dispose()
 })
 
@@ -470,5 +470,27 @@ test('a loop playing chords on Warm Pad stops dead after V moves to Saw Lead', (
   const from = output.heard.length
   output.advance(0.5)
   t.true(output.peak(from) < 1e-4)
+  machine.dispose()
+})
+
+test('a problem stays through note keys until Esc; help can still list it', (t) => {
+  const { machine } = makeMachine()
+  machine.problem('No sound player: install SoX', 'sound')
+  machine.keyDown('a')
+  machine.keyUp('a')
+  machine.octave(1)
+  t.is(machine.message, 'No sound player: install SoX')
+  machine.silence()
+  t.not(machine.message, 'No sound player: install SoX')
+  t.deepEqual(machine.messages.recall(), ['! No sound player: install SoX'])
+  machine.dispose()
+})
+
+test('a notice survives the notes played after it', (t) => {
+  const { machine } = makeMachine()
+  machine.octave(1)
+  machine.keyDown('a')
+  machine.keyUp('a')
+  t.is(machine.message, 'Keys play from C5')
   machine.dispose()
 })

@@ -7,7 +7,13 @@ import {
 } from '@gfargo/tsoundkit/looper'
 import { PATCHES, samePatch, type Patch } from '@gfargo/tsoundkit/patches'
 import type { ArpSettings } from '@gfargo/tsoundkit/arp'
+import {
+  ConfirmTwice,
+  type ConfirmTwiceOptions,
+} from '@gfargo/tsoundkit/confirm'
 import { noteName } from '@gfargo/tsoundkit/instrument'
+import type { KeyEventType } from '@gfargo/tsoundkit/key-tracker'
+import { MessageBoard } from '@gfargo/tsoundkit/messages'
 import { midiForKey } from './keys.js'
 import type { SynthEngine } from './engine.js'
 import { sectionRows, SECTIONS, nudgeRow, type Section } from './panel.js'
@@ -52,7 +58,21 @@ export type SynthMachineOptions = {
   Told of every change worth saving.
   */
   onStateChange?: (state: SynthState) => void
+  /**
+  Where messages go; a board of its own by default.
+  */
+  messages?: MessageBoard
+  /**
+  For tests: the clock of the "press again" questions.
+  */
+  confirm?: ConfirmTwiceOptions
 }
+
+/**
+The question a key asks before it acts, by the key: \ to clear, Shift+1
+to keep in slot 1, and so on.
+*/
+export type AskKey = 'clear' | `keep${number}`
 
 /**
 A key held down: the notes it started and their recordings.
@@ -89,13 +109,14 @@ export class SynthMachine {
   private readonly listeners = new Set<() => void>()
   private readonly held = new Map<string, HeldKey>()
   private readonly onStateChange: ((state: SynthState) => void) | undefined
-  private messageValue: string | undefined
-  private messageTimer: NodeJS.Timeout | undefined
   /**
-  The slot waiting for a second Shift press to keep the patch there.
+  What tSynth says: notices that fade, and problems that stay until Esc.
   */
-  private keepingIn: number | undefined
-  private clearAsked = false
+  readonly messages: MessageBoard
+  /**
+  "Press again": clearing the loop, and keeping a patch over a slot.
+  */
+  private readonly confirm: ConfirmTwice
   private readonly stopListening: () => void
   private lastLooperState: LooperState
 
@@ -107,7 +128,19 @@ export class SynthMachine {
     tempo,
     loop,
     onStateChange,
+    messages,
+    confirm,
   }: SynthMachineOptions) {
+    this.messages = messages ?? new MessageBoard()
+    this.confirm = new ConfirmTwice({
+      ...confirm,
+      onCancel: ({ message }) => {
+        // The question lapsed: take it down rather than leave it to fade.
+        if (this.messages.current()?.text === message) {
+          this.messages.clearNotice()
+        }
+      },
+    })
     this.engine = engine
     this.output = output
     this.stateValue = state
@@ -228,8 +261,11 @@ export class SynthMachine {
     return this.engine.muted
   }
 
+  /**
+  The message line's text now.
+  */
   get message(): string | undefined {
-    return this.messageValue
+    return this.messages.current()?.text
   }
 
   listen(listener: () => void): () => void {
@@ -240,29 +276,17 @@ export class SynthMachine {
   }
 
   /**
-  Show `message` for a few seconds.
+  Say what just happened, for a few seconds. Playing doesn't wipe it.
   */
-  say(message: string | undefined, seconds = 4): void {
-    this.messageValue = message
-    if (this.messageTimer !== undefined) {
-      clearTimeout(this.messageTimer)
-      this.messageTimer = undefined
-    }
+  say(message: string): void {
+    this.messages.notice(message)
+  }
 
-    if (message !== undefined && Number.isFinite(seconds)) {
-      this.messageTimer = setTimeout(() => {
-        this.messageTimer = undefined
-        if (this.messageValue !== message) {
-          return
-        }
-
-        this.messageValue = undefined
-        this.changed()
-      }, seconds * 1000)
-      this.messageTimer.unref?.()
-    }
-
-    this.changed()
+  /**
+  Say what's wrong until Esc, or until `resolve(id)`.
+  */
+  problem(message: string, id?: string): void {
+    this.messages.problem(message, { id })
   }
 
   // Playing
@@ -455,7 +479,6 @@ export class SynthMachine {
   Play the patch kept in `slot`.
   */
   loadSlot(slot: number): void {
-    this.keepingIn = undefined
     const patch = this.stateValue.slots[slot]
     if (!patch) {
       this.say(
@@ -469,41 +492,42 @@ export class SynthMachine {
   }
 
   /**
-  Keep the patch in `slot`. The first press asks; a second keeps it.
+  Keep the patch in `slot`. The first press asks; a second keeps it, within
+  a few seconds and with no other key between.
   */
-  keepInSlot(slot: number): void {
+  keepInSlot(slot: number, type?: KeyEventType): void {
     if (slot < 0 || slot >= SLOT_COUNT) {
       return
     }
 
     const there = this.stateValue.slots[slot]
-    if (this.keepingIn !== slot) {
-      this.keepingIn = slot
-      this.say(
-        there
-          ? `Shift+${slot + 1} again to keep this patch in slot ${slot + 1}, over ${there.name}`
-          : `Shift+${slot + 1} again to keep this patch in slot ${slot + 1}`
-      )
-      return
+    const question = there
+      ? `Shift+${slot + 1} again to keep this patch in slot ${slot + 1}, over ${there.name}`
+      : `Shift+${slot + 1} again to keep this patch in slot ${slot + 1}`
+    const asked = this.confirm.ask(
+      `keep${slot}`,
+      question,
+      () => {
+        const slots = [...this.stateValue.slots]
+        slots[slot] = { ...this.patch }
+        this.update({ slots, source: { kind: 'slot', index: slot } })
+        this.say(`Kept ${this.patch.name} in slot ${slot + 1}`)
+      },
+      type
+    )
+    if (asked === 'asked') {
+      this.say(question)
     }
-
-    this.keepingIn = undefined
-    const slots = [...this.stateValue.slots]
-    slots[slot] = { ...this.patch }
-    this.update({ slots, source: { kind: 'slot', index: slot } })
-    this.say(`Kept ${this.patch.name} in slot ${slot + 1}`)
   }
 
   // The loop
 
   record(): void {
     this.looper.record()
-    this.clearAsked = false
   }
 
   playStop(): void {
     this.looper.playStop()
-    this.clearAsked = false
   }
 
   takeBackNote(): void {
@@ -549,23 +573,28 @@ export class SynthMachine {
   }
 
   /**
-  Clear the loop: the first press asks, a second clears.
+  Clear the loop: the first press asks, a second clears, within a few
+  seconds and with no other key between.
   */
-  clear(): void {
+  clear(type?: KeyEventType): void {
     if (!this.looper.hasLoop && this.looper.state === 'stopped') {
+      this.confirm.cancel()
       this.say('There is no loop to clear')
       return
     }
 
-    if (!this.clearAsked) {
-      this.clearAsked = true
+    const asked = this.confirm.ask(
+      'clear',
+      'Press \\ again to clear the loop',
+      () => {
+        this.looper.clear()
+        this.say('Cleared the loop')
+      },
+      type
+    )
+    if (asked === 'asked') {
       this.say('Press \\ again to clear the loop')
-      return
     }
-
-    this.clearAsked = false
-    this.looper.clear()
-    this.say('Cleared the loop')
   }
 
   tempo(steps: number): void {
@@ -651,17 +680,26 @@ export class SynthMachine {
     }
 
     this.engine.silence()
-    this.keepingIn = undefined
-    this.clearAsked = false
+    this.confirm.cancel()
+    // Esc also takes down the problems shown; help still lists them.
+    this.messages.dismiss()
     this.say('Silenced')
   }
 
   /**
-  Forget a pending second press, on any other key.
+  Every key, before it acts: a key other than the one a "press again"
+  question waits for forgets the question. `key` is the question the key
+  asks, if it asks one.
+  */
+  hearKey(key: AskKey | undefined, type?: KeyEventType): void {
+    this.confirm.key(key, type)
+  }
+
+  /**
+  Forget a pending second press.
   */
   otherKey(): void {
-    this.keepingIn = undefined
-    this.clearAsked = false
+    this.confirm.cancel('otherKey')
   }
 
   changed(): void {
@@ -673,9 +711,7 @@ export class SynthMachine {
   dispose(): void {
     this.stopListening()
     this.looper.dispose()
-    if (this.messageTimer !== undefined) {
-      clearTimeout(this.messageTimer)
-    }
+    this.confirm.dispose()
   }
 
   private setPatch(patch: Patch, source: PatchSource | undefined): void {
