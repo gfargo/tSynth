@@ -67,6 +67,9 @@
   "ava": {
     "files": [
       "dist/**/*.test.js"
-    ]
+    ],
+    "environmentVariables": {
+      "NO_COLOR": "1"
+    }
   }
 }

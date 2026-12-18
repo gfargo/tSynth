@@ -5,8 +5,14 @@ import process from 'node:process'
 import { render } from 'ink'
 import { Autosaver } from '@gfargo/tsoundkit/autosave'
 import { FxSend } from '@gfargo/tsoundkit/fx-link'
+import type { SoundState } from '@gfargo/tsoundkit/header'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
 import { runUntilExit } from '@gfargo/tsoundkit/terminal'
+import {
+  detectTheme,
+  setTheme,
+  type ThemeSetting,
+} from '@gfargo/tsoundkit/theme'
 import {
   describeLoop,
   keepLoop,
@@ -104,8 +110,8 @@ const cli = meow(
     winget install sox.
 
   Settings
-    Defaults for --output, --stream, --latency, --undo and --tempo can be
-    kept in ${defaultSettingsPath()}
+    Defaults for --output, --stream, --latency, --undo and --tempo, and
+    "theme" (auto, dark or light), can be kept in ${defaultSettingsPath()}
     as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
     where the export key and tsynth export (with no file named) save. Flags typed on the command line win.
 
@@ -123,8 +129,10 @@ const cli = meow(
     are estimated. R holds the arpeggio after you let go.
 
   Colors
-    Set NO_COLOR to draw without colors. Held keys and the picked setting
-    then show in reverse video.
+    tSynth asks the terminal for its background and draws in dark or light
+    colors to suit; "theme": "dark" or "light" in the settings file picks
+    one. Set NO_COLOR to draw without colors. Held keys and the picked
+    setting then show in reverse video.
 ${HELP_SECTIONS.map(
   ([title, keys]) =>
     `\n  Keys: ${title.toLowerCase()}\n${keys
@@ -466,6 +474,21 @@ const onExport = async (): Promise<string> => {
   return `Saved ${base}.wav and .mid in ${exportFolder}`
 }
 
+/**
+How the sound stands, for the header: it shows only a problem.
+*/
+const soundState = (): SoundState =>
+  output.noPlayer
+    ? { noPlayer: true }
+    : output.name === 'off'
+      ? { off: true }
+      : { player: output.name }
+
+// Light or dark: the theme setting, or else the terminal's background.
+setTheme(
+  await detectTheme({ setting: settings.theme as ThemeSetting | undefined })
+)
+
 // Ink asks the terminal about key-release support as soon as it starts,
 // before its input hook switches the terminal to raw mode. Switching early
 // keeps the terminal's answer from being echoed onto the screen.
@@ -477,6 +500,8 @@ const app = render(
   <App
     machine={machine}
     syncText={sync === undefined ? undefined : (room) => sync.status(room)}
+    fx={fxSend}
+    sound={soundState}
     onExport={onExport}
   />,
   {

@@ -1,10 +1,10 @@
 import test from 'ava'
 import { render } from 'ink-testing-library'
 import React from 'react'
+import { fitHeader as fitParts } from '@gfargo/tsoundkit/header'
 import type { LoopGrid } from '@gfargo/tsoundkit/looper'
 import type { SynthMachine } from '../machine.js'
 import App, {
-  fitParts,
   footerText,
   headerParts,
   type HeaderPart,
@@ -117,13 +117,60 @@ test('the loop reads in a few words', (t) => {
 test('the header leaves out the least needed parts first', (t) => {
   const { machine } = makeMachine()
   machine.toggleClick()
-  const parts = headerParts(machine, 'estimated', 'Sync: following tpiano')
-  const all = parts.map((part) => part.text)
-  t.true(all.includes('releases estimated'))
+  const parts = headerParts(machine, { sync: 'Sync: following tpiano' })
+  const all = new Set(parts.map((part) => part.text))
+  t.true(all.has('click off'))
+  t.false(all.has('releases estimated'))
   const narrow = fitParts(parts, 40).map((part) => part.text)
   t.deepEqual(narrow.slice(0, 2), ['tSynth', 'Warm Pad'])
-  t.false(narrow.includes('releases estimated'))
+  t.false(narrow.includes('click off'))
   t.true(narrow.join('  ').length <= 40)
+  machine.dispose()
+})
+
+test('the header shows only what is unusual', (t) => {
+  const { machine } = makeMachine()
+  const texts = (context = {}) =>
+    headerParts(machine, context).map((part) => part.text)
+  // The click on, a working player and no tFx are usual.
+  t.deepEqual(texts({ sound: { player: 'sox' } }), [
+    'tSynth',
+    'Warm Pad',
+    '■ no loop',
+    '96 BPM',
+  ])
+  t.true(texts({ sound: { noPlayer: true } }).includes('sound: no player'))
+  t.true(texts({ sound: { off: true } }).includes('sound: off'))
+  machine.dispose()
+})
+
+test('a problem with the sound stays in the narrowest header', (t) => {
+  const { machine } = makeMachine()
+  machine.record()
+  const parts = headerParts(machine, {
+    sync: 'Sync: following tpiano',
+    sound: { noPlayer: true },
+  })
+  for (const width of [38, 60]) {
+    const shown = fitParts(parts, width)
+    t.true(
+      shown.some((part) => part.problem === true),
+      String(width)
+    )
+  }
+
+  machine.dispose()
+})
+
+test('a long patch name is cut before the tempo is', (t) => {
+  const { machine } = makeMachine()
+  machine.nudge(0)
+  const { state } = machine
+  Object.assign(state.patch, { name: 'A Very Long Patch Name Indeed' })
+  const shown = fitParts(headerParts(machine), 38)
+  const text = shown.map((part) => part.text).join('  ')
+  t.regex(text, /96 BPM/v)
+  t.regex(text, /A Very Lo…/v)
   machine.dispose()
 })
 
@@ -149,15 +196,11 @@ test('the footer fits the window', (t) => {
 
 test('the header says muted, even in the smallest window', async (t) => {
   const { machine } = makeMachine()
-  t.false(
-    headerParts(machine, 'native', undefined).some(
-      (part) => part.text === 'muted'
-    )
-  )
+  t.false(headerParts(machine).some((part) => part.text === 'muted'))
   machine.toggleMute()
   for (const width of [38, 78]) {
     const narrow = fitParts(
-      headerParts(machine, 'estimated', 'Sync: following tpiano'),
+      headerParts(machine, { sync: 'Sync: following tpiano' }),
       width
     ).map((part) => part.text)
     t.true(narrow.includes('muted'), String(width))
@@ -167,7 +210,7 @@ test('the header says muted, even in the smallest window', async (t) => {
   // Waiting to record, the loop's words run past a narrow window, but
   // muted comes before them.
   machine.record()
-  const armed = fitParts(headerParts(machine, 'native', undefined), 38)
+  const armed = fitParts(headerParts(machine), 38)
   t.true(
     armed
       .map((part) => part.text)
@@ -255,7 +298,7 @@ test('in sync, Space counts down the beats to the shared bar', (t) => {
   t.is(loopWords(machine), '▶ starts on the next bar, in 1 beat')
   t.like(loopText(machine.looper, { wait: loopWait(machine), room: 10 }), {
     text: '▶ in 1',
-    color: 'yellow',
+    color: 'wait',
   })
   // From the downbeat on, where the loop is, as before.
   output.advance(100 / RATE)
@@ -294,9 +337,7 @@ test('on its own beat, Space never shows a wait', (t) => {
   t.is(loopWait(machine), undefined)
   t.regex(loopWords(machine), /^▶ \d\.\d of 1 bar$/v)
   t.false(
-    headerParts(machine, 'native', undefined, 80).some((part) =>
-      part.text.includes('in 1')
-    )
+    headerParts(machine, {}, 80).some((part) => part.text.includes('in 1'))
   )
   machine.dispose()
 })
@@ -310,20 +351,20 @@ test('the countdown fits in what the rest of the header leaves', (t) => {
   const counts = (parts: readonly HeaderPart[]) =>
     parts.some((part) => /^▶ .*\bin 4\b/v.test(part.text))
   for (const width of [38, 60, 78, 120]) {
-    const parts = headerParts(machine, 'native', sync, width)
+    const parts = headerParts(machine, { sync }, width)
     // Down to "▶ in 4" in a narrow window, and it stays.
     t.true(counts(fitParts(parts, width)), String(width))
   }
 
   for (const width of [78, 120]) {
-    const parts = headerParts(machine, 'native', sync, width)
+    const parts = headerParts(machine, { sync }, width)
     // Where the rest fit, nothing else makes way for it.
     t.deepEqual(fitParts(parts, width), parts, String(width))
     t.true(parts.map((part) => part.text).join('  ').length <= width)
   }
 
   t.true(
-    headerParts(machine, 'native', sync, 78).some(
+    headerParts(machine, { sync }, 78).some(
       (part) => part.text === '▶ starts in 4 beats'
     )
   )

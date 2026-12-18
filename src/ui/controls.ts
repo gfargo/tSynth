@@ -5,6 +5,7 @@ import {
   type KeyName,
   type KeyPress,
 } from '@gfargo/tsoundkit/keys'
+import { tooSmallAllows } from '@gfargo/tsoundkit/too-small'
 import type { Key } from 'ink'
 import {
   APP_CHARS,
@@ -86,8 +87,18 @@ export class Controls {
   Ink's `useInput` arguments. Keys that reached the app in one read, as a
   chord or while a frame was drawing, are taken one at a time.
   */
-  handleInput(input: string, key: Key): void {
+  handleInput(
+    input: string,
+    key: Key,
+    { tooSmall = false }: { tooSmall?: boolean } = {}
+  ): void {
     for (const [each, flags] of splitKeys(input, key)) {
+      // On the too-small screen only Ctrl+C, Ctrl+Z, Esc and releases act:
+      // the rest would change what can't be seen.
+      if (tooSmall && !tooSmallAllows(each, flags)) {
+        continue
+      }
+
       this.handle(normalizeKey(each, flags, { keepDelete: true }))
     }
   }
