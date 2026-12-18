@@ -821,13 +821,6 @@ export class SynthMachine {
   }
 
   /**
-  Forget a pending second press.
-  */
-  otherKey(): void {
-    this.confirm.cancel('otherKey')
-  }
-
-  /**
   Whether a note the arpeggiator plays at `frame` would go round the loop a
   second time: it holds notes no key holds (hold), and a whole loop has gone
   by since the first of them went in. Notes from keys held go in every pass,
