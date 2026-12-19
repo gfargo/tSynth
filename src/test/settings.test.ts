@@ -71,3 +71,26 @@ test('the settings file keeps values that are fine', (t) => {
   t.is(values.latency, 0.06)
   t.is(values.exportFolder, path.join(path.dirname(file), 'out'))
 })
+
+test('a player in the settings file warns that tSynth has no use for it', (t) => {
+  const file = settingsFile({ player: 'afplay', latency: 0.1 })
+  const { values, problems } = readSettings(file)
+  t.deepEqual(values, { latency: 0.1 })
+  t.deepEqual(problems, [
+    `"player" in ${file} has no effect in tSynth, so it was skipped`,
+  ])
+})
+
+test('playerBuffer and keys are read, and a bad playerBuffer is skipped', (t) => {
+  const good = readSettings(
+    settingsFile({ playerBuffer: 2, keys: { record: 'r' } })
+  )
+  t.deepEqual(good.problems, [])
+  t.deepEqual(good.values, { playerBuffer: 2, keys: { record: 'r' } })
+
+  const file = settingsFile({ playerBuffer: 9 })
+  const bad = readSettings(file)
+  t.deepEqual(bad.values, {})
+  t.is(bad.problems.length, 1)
+  t.regex(bad.problems[0]!, /^"playerBuffer" in .* so it was skipped$/v)
+})

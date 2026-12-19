@@ -28,6 +28,7 @@ import {
   useFxState,
   useMessages,
 } from '@gfargo/tsoundkit/ink'
+import { actionKeyLabel, type SharedAction } from '@gfargo/tsoundkit/keymap'
 import { noteName } from '@gfargo/tsoundkit/instrument'
 import type { Looper } from '@gfargo/tsoundkit/looper'
 import { barWait, type BarWait } from '@gfargo/tsoundkit/sync'
@@ -36,6 +37,7 @@ import { cellWidth, truncateCells } from '@gfargo/tsoundkit/text'
 import { isTooSmall, TooSmallScreen } from '@gfargo/tsoundkit/too-small'
 import type { SynthMachine } from '../machine.js'
 import { arpText } from '../panel.js'
+import { KEYS } from '../keys.js'
 import { Controls } from './controls.js'
 import Help, { helpLayout } from './help.js'
 import Keyboard, { KEYBOARD_WIDTH } from './keyboard.js'
@@ -523,13 +525,16 @@ export const footerText = (
   helpPages = 1
 ): string => {
   if (showHelp) {
-    return helpFooterText(helpPages, inner)
+    return helpFooterText(helpPages, inner, KEYS)
   }
 
+  const key = (action: SharedAction) =>
+    actionKeyLabel(KEYS, action, { first: true })
+  const rec = `${key('record')} rec  ${key('playStop')} play  ${key('help')} help`
   const choices = [
-    "A–' play  Tab ↑↓←→ sound  V patch  Q arp  Enter rec  Space play  ? help",
-    "A–' play  Tab ↑↓←→ sound  Enter rec  Space play  ? help",
-    'Enter rec  Space play  ? help',
+    `A–' play  Tab ↑↓←→ sound  V patch  Q arp  ${rec}`,
+    `A–' play  Tab ↑↓←→ sound  ${rec}`,
+    rec,
   ]
   return choices.find((text) => cellWidth(text) <= inner) ?? choices.at(-1)!
 }

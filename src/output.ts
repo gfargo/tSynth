@@ -131,6 +131,10 @@ export type OpenOutputOptions = {
   Seconds to use as the output latency, in place of the player's own guess.
   */
   latency?: number
+  /**
+  The playerBuffer setting, passed to streamPlayers as bufferScale.
+  */
+  playerBuffer?: number
   platform?: NodeJS.Platform
   isInstalled?: (command: string) => boolean
 }
@@ -184,7 +188,9 @@ export const openOutput = async (
     options.streamCommand === undefined
       ? undefined
       : parseStreamPlayer(options.streamCommand)
-  const known = streamPlayers(platform, 'tSynth')
+  const known = streamPlayers(platform, 'tSynth', {
+    bufferScale: options.playerBuffer,
+  })
   const players = custom
     ? [custom]
     : known.filter((player) => prefer === undefined || player.name === prefer)

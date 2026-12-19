@@ -2,12 +2,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { splitCommand } from '@gfargo/tsoundkit/players'
 import {
-  latencyReason,
   loadSettings,
   mergeOptions,
   oneOfCheck,
   settingsPath,
-  SHARED_SETTINGS,
+  sharedSettings,
   type SettingChecks,
   type SettingValues,
 } from '@gfargo/tsoundkit/settings'
@@ -21,8 +20,16 @@ What `settings.json` can hold: the settings every app shares, how many
 notes Backspace can take back, where the export key saves, and the colour
 theme: auto (from the terminal's background), dark or light.
 */
+const shared = sharedSettings([
+  'output',
+  'stream',
+  'latency',
+  'playerBuffer',
+  'keys',
+])
+
 export const SETTINGS = {
-  ...SHARED_SETTINGS,
+  ...shared.schema,
   undo: 'number',
   tempo: 'number',
   exportFolder: 'string',
@@ -35,6 +42,7 @@ export type StartOptions = {
   output: string | undefined
   stream: string | undefined
   latency: number | undefined
+  playerBuffer: number | undefined
   undo: number
   tempo: number | undefined
 }
@@ -77,11 +85,9 @@ Why a value in the file can't be used, worded to follow its name. The same
 reasons as the flags give, so the file and the flags agree.
 */
 const checks: SettingChecks<typeof SETTINGS> = {
+  ...shared.checks,
   output: (value) => outputNameReason(value),
   stream: commandReason,
-  // The command for playing a file, which tSynth never does.
-  player: () => undefined,
-  latency: latencyReason,
   undo: undoBudgetReason,
   tempo: tempoReason,
   exportFolder: (value) => (value.trim() === '' ? 'is empty' : undefined),
@@ -108,7 +114,10 @@ isn't right is named in `problems` and left out, so its default is used.
 export const readSettings = (
   file: string = defaultSettingsPath()
 ): { values: Settings; problems: string[] } => {
-  const { values: read, problems } = loadSettings(file, SETTINGS, { checks })
+  const { values: read, problems } = loadSettings(file, SETTINGS, {
+    checks,
+    app: 'tSynth',
+  })
   const values: Settings =
     read.exportFolder === undefined
       ? read
@@ -133,6 +142,7 @@ export const startOptions = (
       output: undefined,
       stream: undefined,
       latency: undefined,
+      playerBuffer: undefined,
       undo: DEFAULT_UNDO_STEPS,
       tempo: undefined,
     },
@@ -140,6 +150,7 @@ export const startOptions = (
       output: settings.output,
       stream: settings.stream,
       latency: settings.latency,
+      playerBuffer: settings.playerBuffer,
       undo: settings.undo,
       tempo: settings.tempo,
     }),

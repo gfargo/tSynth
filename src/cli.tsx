@@ -32,6 +32,7 @@ import {
 } from '@gfargo/tsoundkit/undo'
 import meow from 'meow'
 import React from 'react'
+import { actionKeyLabel, applyKeysSetting } from '@gfargo/tsoundkit/keymap'
 import { CHANNELS, SynthEngine } from './engine.js'
 import {
   exportFormat,
@@ -42,7 +43,7 @@ import {
   wavProblem,
 } from './export.js'
 import { FLAGS } from './flags.js'
-import { keysFor } from './keys.js'
+import { APP_KEYS, KEYS, keysFor } from './keys.js'
 import { SynthMachine } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
 import {
@@ -59,7 +60,7 @@ import {
 } from './state.js'
 import { joinOthers, streamClock, SynthSync } from './sync.js'
 import App from './ui/app.js'
-import { HELP_SECTIONS, helpTextLine } from './ui/help.js'
+import { helpSections, helpTextLine } from './ui/help.js'
 
 const loopFile = loopPath('tsynth')
 const stateFile = defaultStatePath()
@@ -137,12 +138,14 @@ const cli = meow(
     colors to suit; "theme": "dark" or "light" in the settings file picks
     one. Set NO_COLOR to draw without colors. Held keys and the picked
     setting then show in reverse video.
-${HELP_SECTIONS.map(
-  ([title, keys]) =>
-    `\n  Keys: ${title.toLowerCase()}\n${keys
-      .map(([key, what]) => helpTextLine(key, what))
-      .join('\n')}`
-).join('\n')}
+${helpSections()
+  .map(
+    ([title, keys]) =>
+      `\n  Keys: ${title.toLowerCase()}\n${keys
+        .map(([key, what]) => helpTextLine(key, what))
+        .join('\n')}`
+  )
+  .join('\n')}
 `,
   {
     importMeta: import.meta,
@@ -291,7 +294,13 @@ if (cli.input[0] === 'export') {
 }
 
 const { values: settings, problems: settingsProblems } = readSettings()
-for (const text of settingsProblems) {
+// The user's keys for the shared actions, before anything shows a key.
+const keyProblems = applyKeysSetting(KEYS, settings.keys, {
+  own: APP_KEYS,
+  app: 'tSynth',
+  source: defaultSettingsPath(),
+})
+for (const text of [...settingsProblems, ...keyProblems]) {
   problems.push({ text, id: text })
 }
 
@@ -338,6 +347,7 @@ const [{ output, problems: soundProblems }, link] = await Promise.all([
     prefer: options.output,
     streamCommand: options.stream,
     latency: options.latency,
+    playerBuffer: options.playerBuffer,
   }),
   cli.flags.sync
     ? joinOthers(options.tempo ?? kept.loop?.tempo ?? 120).catch(() => {
@@ -392,7 +402,7 @@ if (kept.loop !== undefined) {
   }
 
   notices.push(
-    `Your last loop is open (${describeLoop(kept.loop)}): Space plays it`
+    `Your last loop is open (${describeLoop(kept.loop)}): ${actionKeyLabel(KEYS, 'playStop', { first: true })} plays it`
   )
 }
 
@@ -456,7 +466,7 @@ and as MIDI.
 const onExport = async (): Promise<string> => {
   const loop = machine.looper.kept()
   if (loop === undefined) {
-    return 'No loop to export yet: Enter records one'
+    return `No loop to export yet: ${actionKeyLabel(KEYS, 'record', { first: true })} records one`
   }
 
   const tooLong = wavProblem(loop)

@@ -15,7 +15,8 @@ import { noteName } from '@gfargo/tsoundkit/instrument'
 import type { KeyEventType } from '@gfargo/tsoundkit/key-tracker'
 import { MessageBoard } from '@gfargo/tsoundkit/messages'
 import { clearedMessage, unclearedMessage } from '@gfargo/tsoundkit/undo'
-import { midiForKey } from './keys.js'
+import { actionKeyLabel } from '@gfargo/tsoundkit/keymap'
+import { KEYS, midiForKey } from './keys.js'
 import type { SynthEngine } from './engine.js'
 import { sectionRows, SECTIONS, nudgeRow, type Section } from './panel.js'
 import {
@@ -568,7 +569,7 @@ export class SynthMachine {
     const parts = [said]
     if (replaced !== undefined) {
       parts.push(
-        `replaced your edited ${replaced.patch.name}*; Ctrl+Y brings it back`
+        `replaced your edited ${replaced.patch.name}*; ${actionKeyLabel(KEYS, 'bringBack', { first: true })} brings it back`
       )
     }
 
