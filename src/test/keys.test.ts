@@ -1,7 +1,8 @@
 import test from 'ava'
+import { keyHelpLine } from '@gfargo/tsoundkit/help-text'
 import { keyClashes, unexpectedKeyDifferences } from '@gfargo/tsoundkit/keymap'
 import { APP_KEYS, KEYS, midiForKey, sharedAction } from '../keys.js'
-import { helpSections, helpTextLine } from '../ui/help.js'
+import { helpSections } from '../ui/help.js'
 
 const press = (
   char: string,
@@ -77,14 +78,14 @@ test('the octave keys are Z X and [ ], and the help says so', (t) => {
 test('every key in the --help text keeps a space before what it does', (t) => {
   for (const [, keys] of helpSections()) {
     for (const [key, what] of keys) {
-      const line = helpTextLine(key, what)
+      const line = keyHelpLine(key, what)
       t.true(line.includes(`${key} `) || line.includes(`${key}\n`), key)
       t.true(line.endsWith(what))
     }
   }
 
   t.is(
-    helpTextLine('Delete, Shift+Backspace', 'take back'),
+    keyHelpLine('Delete, Shift+Backspace', 'take back'),
     `    Delete, Shift+Backspace\n${' '.repeat(21)}take back`
   )
 })

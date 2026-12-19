@@ -1,12 +1,4 @@
-import React from 'react'
-import type { InputMode } from '@gfargo/tsoundkit/key-tracker'
 import { type KeyMap, actionKeyLabel } from '@gfargo/tsoundkit/keymap'
-import {
-  HelpScreen,
-  KEY_RELEASE_TEXT,
-  layoutHelp,
-  type HelpLayout,
-} from '@gfargo/tsoundkit/ink'
 import { KEYS, keysFor, labelFor } from '../keys.js'
 import { COLORS } from './theme.js'
 
@@ -74,40 +66,6 @@ export const helpSections = (): ReadonlyArray<
   ],
 ]
 
-const KEY_COLUMN = 17
-
-/**
-One key's line in the `--help` text: the keys, then what they do in a
-column of its own. Keys too long for that column get a line to themselves,
-with what they do under the column.
-*/
-export const helpTextLine = (key: string, what: string): string =>
-  key.length < KEY_COLUMN
-    ? `    ${key.padEnd(KEY_COLUMN)}${what}`
-    : `    ${key}\n    ${' '.repeat(KEY_COLUMN)}${what}`
-
-export type HelpProps = {
-  readonly width: number
-  readonly height: number
-  /**
-  How key releases are being read.
-  */
-  readonly mode: InputMode
-  /**
-  How the link to the other apps stands, with `--sync`.
-  */
-  readonly syncText?: string
-  /**
-  The problems still standing, from the message board, so one dismissed or
-  gone by can be read again.
-  */
-  readonly problems?: readonly string[]
-  /**
-  The page shown; the app turns them.
-  */
-  readonly page?: number
-}
-
 /**
 The notes under the keys, naming the shared keys as they are now. Exported
 for tests.
@@ -123,43 +81,7 @@ export const helpNotesText = (): string[] => {
   ]
 }
 
-const helpNotes = ({
-  syncText,
-  problems = [],
-}: Pick<HelpProps, 'syncText' | 'problems'>): string[] => [
-  ...problems,
-  ...helpNotesText(),
-  ...(syncText === undefined
-    ? []
-    : [`${syncText}; tempo changes reach every app`]),
-]
-
 /**
-How the help is laid out in this much room: its columns and pages.
+The help's own parts for tSoundKit's `useHelp`: the key colour.
 */
-export const helpLayout = (props: HelpProps): HelpLayout =>
-  layoutHelp(helpSections(), {
-    width: props.width,
-    height: props.height,
-    notes: [...helpNotes(props), KEY_RELEASE_TEXT[props.mode]],
-  })
-
-/**
-Every key, in as many columns as fit, on as many pages as the height needs.
-The app turns the pages, with ↑ ↓ Page Up and Page Down.
-*/
-export default function Help(props: HelpProps) {
-  const { width, height, mode, page = 0 } = props
-  return (
-    <HelpScreen
-      sections={helpSections()}
-      width={width}
-      height={height}
-      keyColor={COLORS.brand}
-      keyRelease={mode}
-      notes={helpNotes(props)}
-      page={page}
-      isActive={false}
-    />
-  )
-}
+export const HELP = { keyColor: COLORS.brand } as const
