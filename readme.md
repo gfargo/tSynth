@@ -131,7 +131,7 @@ Press `?` at any time for the full list of keys. tSynth needs at least 40×18; a
 --force          With export: replace the file if it already exists
 ```
 
-Your patches and the arpeggiator are saved to `patches.json`, and your loop to `loop.json`, in your config folder (`~/.config/tsynth` on Linux, `~/Library/Application Support/tsynth` on macOS, `%APPDATA%\tsynth` on Windows) whenever you change them.
+Your patches and the arpeggiator are saved to `patches.json`, and your loop to `loop.json`, in your config folder (`~/.config/tsynth` on Linux, `~/Library/Application Support/tsynth` on macOS, `%APPDATA%\tsynth` on Windows) whenever you change them. If one of these files can't be read, tSynth starts fresh, says so, and keeps the old file as a copy such as `patches.broken-20261219-101500.json` next to it (it never saves over a file it couldn't read or copy aside). A save that fails shows on screen until a later save works.
 
 ### Settings
 
@@ -146,17 +146,17 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 }
 ```
 
-| Key            | Same as     | Value                                                                                                                                              |
-| -------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `output`       | `--output`  | A player name, or `none`                                                                                                                           |
-| `stream`       | `--stream`  | A command that plays raw audio from stdin                                                                                                          |
-| `latency`      | `--latency` | Output latency in seconds                                                                                                                          |
-| `playerBuffer` |             | Makes the sound player's buffer 1 to 4 times bigger (default 1): more delay, fewer dropouts on a slow or busy machine. ffplay has no buffer to set |
-| `keys`         |             | Moves shared keys, see below                                                                                                                       |
-| `undo`         | `--undo`    | Notes `Backspace` can take back, 0 to 1000                                                                                                         |
-| `tempo`        | `--tempo`   | Tempo in BPM, 40 to 240                                                                                                                            |
-| `exportFolder` |             | Where the export key and `tsynth export` with no file name save (the folder you started in unless set; made if it isn't there)                     |
-| `theme`        |             | `auto` (the default: from the terminal's background), `dark` or `light`                                                                            |
+| Key            | Same as     | Value                                                                                                                                                                                                               |
+| -------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `output`       | `--output`  | A player name, or `none`                                                                                                                                                                                            |
+| `stream`       | `--stream`  | A command that plays raw audio from stdin                                                                                                                                                                           |
+| `latency`      | `--latency` | Output latency in seconds                                                                                                                                                                                           |
+| `playerBuffer` |             | Makes the sound player's buffer 1 to 4 times bigger (default 1): more delay, fewer dropouts on a slow or busy machine. ffplay has no buffer to set                                                                  |
+| `keys`         |             | Moves shared keys, see below                                                                                                                                                                                        |
+| `undo`         | `--undo`    | Notes `Backspace` can take back, 0 to 1000                                                                                                                                                                          |
+| `tempo`        | `--tempo`   | Tempo in BPM, 40 to 240                                                                                                                                                                                             |
+| `exportFolder` |             | Where the export key and `tsynth export` with no file name save (the folder you started in unless set; made if it isn't there). `~` is your home folder, and a relative path starts from the settings file's folder |
+| `theme`        |             | `auto` (the default: from the terminal's background), `dark` or `light`                                                                                                                                             |
 
 Every key is optional, and a flag typed on the command line wins over the file. tSynth only streams, so a `player` in the file has no effect and is named as a problem at the start.
 

@@ -177,20 +177,3 @@ export const exportFormat = (file: string): ExportFormat | undefined => {
 
   return extension === '.mid' || extension === '.midi' ? 'mid' : undefined
 }
-
-/**
-A file name not taken yet with any of `extensions`: `base`, or `base-2`,
-`base-3` and so on.
-*/
-export const freeExportBase = (
-  base: string,
-  extensions: readonly string[],
-  exists: (file: string) => boolean
-): string => {
-  for (let count = 1; ; count++) {
-    const name = count === 1 ? base : `${base}-${count}`
-    if (extensions.every((extension) => !exists(`${name}.${extension}`))) {
-      return name
-    }
-  }
-}

@@ -3,7 +3,6 @@ import type { KeptLoop } from '@gfargo/tsoundkit/loop-file'
 import { PATCHES } from '@gfargo/tsoundkit/patches'
 import {
   exportFormat,
-  freeExportBase,
   loopSeconds,
   loopToMidi,
   loopToWav,
@@ -70,16 +69,4 @@ test('the file name says the format', (t) => {
   t.is(exportFormat('LOOP.MID'), 'mid')
   t.is(exportFormat('loop.midi'), 'mid')
   t.is(exportFormat('loop.mp3'), undefined)
-})
-
-test('an export never writes over an earlier one', (t) => {
-  const taken = new Set(['loop.wav', 'loop-2.mid'])
-  t.is(
-    freeExportBase('loop', ['wav', 'mid'], (file) => taken.has(file)),
-    'loop-3'
-  )
-  t.is(
-    freeExportBase('new', ['wav'], () => false),
-    'new'
-  )
 })
