@@ -218,7 +218,7 @@ tSynth mixes its own audio and streams it to one long-running player, so every n
 - `pacat` (PulseAudio and PipeWire) or `aplay` (ALSA) on Linux
 - `play` from SoX, or `ffplay`, anywhere
 
-With none of them, tSynth still runs and keeps time. The header says `sound: no player` and a line at the start tells you what to install, such as `Install SoX (brew install sox) or FFmpeg to hear tSynth.` With `--output none` the header says `sound: off`, and if the player stops working and none other takes over, `sound: failed`.
+With none of them, tSynth still runs and keeps time. The header says `sound: no player` and a line at the start tells you what to install, such as `Install SoX (brew install sox) or FFmpeg to hear tSynth.` With `--output none` the header says `sound: off`, and if the player stops working and none other takes over, `sound: sox failed` (or whichever player gave up).
 
 To use another player, pass a command that reads raw 16-bit little-endian audio from stdin:
 
