@@ -1,12 +1,7 @@
 import test from 'ava'
 import { Looper } from '@gfargo/tsoundkit/looper'
-import {
-  appsNews,
-  type SyncChange,
-  type SyncGrid,
-  type SyncPort,
-  type SyncRole,
-} from '@gfargo/tsoundkit/sync'
+import { appsNews, type SyncRole } from '@gfargo/tsoundkit/sync'
+import { FakeSyncLink } from '@gfargo/tsoundkit/testing'
 import { SynthEngine } from '../engine.js'
 import {
   SYNC_APP,
@@ -16,43 +11,6 @@ import {
 } from '../sync.js'
 import { RATE } from './helpers.js'
 
-class FakeLink implements SyncPort {
-  grid: SyncGrid = { tempo: 100, beatsPerBar: 4, anchor: 1000.5 }
-  closed = false
-  readonly now = 1000
-  private readonly listeners = new Set<(change: SyncChange) => void>()
-
-  constructor(
-    public role: SyncRole,
-    public apps: string[]
-  ) {}
-
-  setTempo(tempo: number): void {
-    this.grid = { ...this.grid, tempo }
-  }
-
-  onChange(listener: (change: SyncChange) => void): () => void {
-    this.listeners.add(listener)
-    return () => {
-      this.listeners.delete(listener)
-    }
-  }
-
-  close(): void {
-    this.closed = true
-  }
-
-  tell(change: Partial<SyncChange> & Pick<SyncChange, 'reason'>): void {
-    if (change.grid) {
-      this.grid = change.grid
-    }
-
-    for (const listener of this.listeners) {
-      listener({ grid: this.grid, ...change })
-    }
-  }
-}
-
 const setup = (
   role: SyncRole = 'follower',
   extra: Partial<Pick<SynthSyncOptions, 'problem' | 'resolve'>> = {}
@@ -60,7 +18,13 @@ const setup = (
   const engine = new SynthEngine(RATE)
   engine.heardFrame = () => engine.frame
   const looper = new Looper(engine, { tempo: 120 })
-  const link = new FakeLink(role, ['tpiano', 'tsynth'])
+  const link = new FakeSyncLink({
+    role,
+    apps: ['tpiano', 'tsynth'],
+    grid: { tempo: 100, beatsPerBar: 4, anchor: 1000.5 },
+    now: 1000,
+    echo: false,
+  })
   const said: string[] = []
   let changes = 0
   const sync = new SynthSync({
@@ -101,7 +65,7 @@ test('the stream clock turns frames into times on the link and back', (t) => {
 test('a follower takes the leader’s tempo and says who changed it', (t) => {
   const { looper, link, said } = setup()
   t.is(looper.tempo, 100)
-  link.tell({
+  link.emit({
     reason: 'tempo',
     app: 'tpiano',
     grid: { ...link.grid, tempo: 132 },
@@ -112,12 +76,9 @@ test('a follower takes the leader’s tempo and says who changed it', (t) => {
 
 test('apps joining and the leader leaving are news', (t) => {
   const { link, sync, said, changes } = setup()
-  link.apps = ['tpiano', 'tsynth', 'tdrums']
-  link.tell({ reason: 'apps' })
+  link.announce(['tpiano', 'tsynth', 'tdrums'])
   t.true(said.includes('tdrums joined in time'))
-  link.role = 'leader'
-  link.apps = ['tsynth', 'tdrums']
-  link.tell({ reason: 'leader' })
+  link.announce(['tsynth', 'tdrums'], 'leader')
   t.true(said.includes('The leader quit, so tSynth leads now'))
   t.true(changes() >= 2)
   t.true(sync.status(80).startsWith('sync: '))
@@ -134,7 +95,7 @@ test('a tempo out of reach is out of time, says so and clears', (t) => {
       resolved++
     },
   })
-  link.tell({
+  link.emit({
     reason: 'tempo',
     app: 'tpiano',
     grid: { ...link.grid, tempo: 300 },
@@ -144,7 +105,7 @@ test('a tempo out of reach is out of time, says so and clears', (t) => {
   t.deepEqual(problems, [
     "The others play at 300 BPM; tSynth goes from 40 to 240, so it can't keep in time",
   ])
-  link.tell({
+  link.emit({
     reason: 'tempo',
     app: 'tpiano',
     grid: { ...link.grid, tempo: 120 },
@@ -156,7 +117,7 @@ test('a tempo out of reach is out of time, says so and clears', (t) => {
 test('the loop never follows the others past 240 BPM', (t) => {
   const { looper, link, sync } = setup()
   t.is(looper.tempo, 100)
-  link.tell({
+  link.emit({
     reason: 'tempo',
     app: 'tpiano',
     grid: { ...link.grid, tempo: 300 },
@@ -164,7 +125,7 @@ test('the loop never follows the others past 240 BPM', (t) => {
   // The follower owns the tempo: the loop is held at 240, never 300.
   t.is(looper.tempo, 240)
   t.false(sync.inTime)
-  link.tell({
+  link.emit({
     reason: 'tempo',
     app: 'tpiano',
     grid: { ...link.grid, tempo: 200 },

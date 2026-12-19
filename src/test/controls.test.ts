@@ -1,38 +1,8 @@
 import test from 'ava'
-import type { Key } from 'ink'
 import { PATCHES } from '@gfargo/tsoundkit/patches'
+import { inkKey, keyPress } from '@gfargo/tsoundkit/testing'
 import { Controls } from '../ui/controls.js'
 import { FakeClock, makeMachine } from './helpers.js'
-
-// What Ink reports for a plain character.
-const NO_KEY: Key = {
-  upArrow: false,
-  downArrow: false,
-  leftArrow: false,
-  rightArrow: false,
-  pageDown: false,
-  pageUp: false,
-  home: false,
-  end: false,
-  return: false,
-  escape: false,
-  ctrl: false,
-  shift: false,
-  tab: false,
-  backspace: false,
-  delete: false,
-  meta: false,
-  super: false,
-  hyper: false,
-  capsLock: false,
-  numLock: false,
-}
-
-const key = (
-  char: string,
-  type: 'press' | 'repeat' | 'release',
-  shift = false
-) => ({ char, name: undefined, shift, ctrl: false, meta: false, type })
 
 const setup = (onExport?: () => string | Promise<string>) => {
   const clock = new FakeClock()
@@ -42,7 +12,7 @@ const setup = (onExport?: () => string | Promise<string>) => {
   // held key's auto-repeat.
   const type = (...inputs: string[]) => {
     for (const input of inputs) {
-      controls.handleInput(input, NO_KEY)
+      controls.handleInput(input, inkKey())
       clock.tick(200)
     }
   }
@@ -75,7 +45,7 @@ test('a note key or an arrow between the two presses forgets the question too', 
   t.is(machine.message, undefined)
   type('@')
   t.is(machine.state.slots[1], undefined)
-  controls.handle({ ...key('', 'press'), name: 'up' })
+  controls.handle(keyPress('', { type: 'press', name: 'up' }))
   type('@')
   t.is(machine.state.slots[1], undefined)
 })
@@ -103,7 +73,7 @@ test('a held \\ repeating in a plain terminal never clears', (t) => {
   machine.keyUp('a')
   machine.record()
   for (let index = 0; index < 10; index++) {
-    controls.handleInput('\\', NO_KEY)
+    controls.handleInput('\\', inkKey())
     clock.tick(30)
   }
 
@@ -121,22 +91,22 @@ test('Shift steps back through chords and patches', (t) => {
 
 test('a note key holds its note until it is let go', (t) => {
   const { machine, controls } = setup()
-  controls.handle(key('a', 'press', true))
+  controls.handle(keyPress('a', { type: 'press', shift: true }))
   t.deepEqual(machine.heldNotes, [60])
-  controls.handle(key('a', 'repeat'))
+  controls.handle(keyPress('a', { type: 'repeat' }))
   t.deepEqual(machine.heldNotes, [60])
-  controls.handle(key('a', 'release'))
+  controls.handle(keyPress('a', { type: 'release' }))
   t.deepEqual(machine.heldNotes, [])
   controls.dispose()
 })
 
 test('a held key repeats only the tempo and the arrows', (t) => {
   const { machine, controls } = setup()
-  controls.handle(key('=', 'press'))
-  controls.handle(key('=', 'repeat'))
+  controls.handle(keyPress('=', { type: 'press' }))
+  controls.handle(keyPress('=', { type: 'repeat' }))
   t.is(machine.looper.tempo, 98)
-  controls.handle(key('x', 'press'))
-  controls.handle(key('x', 'repeat'))
+  controls.handle(keyPress('x', { type: 'press' }))
+  controls.handle(keyPress('x', { type: 'repeat' }))
   t.is(machine.state.octave, 5)
 })
 
@@ -177,8 +147,8 @@ test('[ and ] move the octave, as Z and X do', (t) => {
   type('{', '}')
   t.is(machine.state.octave, 4)
   // Held, they move once, as Z and X do.
-  controls.handle(key(']', 'press'))
-  controls.handle(key(']', 'repeat'))
+  controls.handle(keyPress(']', { type: 'press' }))
+  controls.handle(keyPress(']', { type: 'repeat' }))
   t.is(machine.state.octave, 5)
 })
 
@@ -202,10 +172,10 @@ test('Ctrl+Y brings back what Backspace took back', (t) => {
   machine.keyUp('a')
   output.advance(1)
   machine.record()
-  controls.handleInput('', { ...NO_KEY, backspace: true })
+  controls.handleInput('', inkKey({ backspace: true }))
   t.is(machine.message, 'Took back the last note')
   t.is(machine.looper.kept(), undefined)
-  controls.handleInput('y', { ...NO_KEY, ctrl: true })
+  controls.handleInput('y', inkKey({ ctrl: true }))
   t.is(machine.message, 'Brought back C4')
   t.deepEqual(
     machine.looper
@@ -215,7 +185,7 @@ test('Ctrl+Y brings back what Backspace took back', (t) => {
     [60]
   )
   // A plain Y still plays its note.
-  controls.handleInput('y', NO_KEY)
+  controls.handleInput('y', inkKey())
   t.deepEqual(machine.heldNotes, [68])
   machine.dispose()
 })

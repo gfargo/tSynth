@@ -1,12 +1,12 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import test from 'ava'
+import { temporaryFolder } from '@gfargo/tsoundkit/testing'
 import { outputNameProblem } from '../output.js'
 import { readSettings, tempoProblem } from '../settings.js'
 
 const settingsFile = (settings: Record<string, unknown>) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tsynth-'))
+  const folder = temporaryFolder('tsynth-')
   const file = path.join(folder, 'settings.json')
   fs.writeFileSync(file, JSON.stringify(settings))
   return file

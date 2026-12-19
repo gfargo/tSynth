@@ -1,8 +1,8 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import test from 'ava'
 import { PATCHES } from '@gfargo/tsoundkit/patches'
+import { temporaryFolder } from '@gfargo/tsoundkit/testing'
 import {
   defaultState,
   findPatch,
@@ -12,7 +12,7 @@ import {
 } from '../state.js'
 
 const temporaryFile = (name = 'patches.json') => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tsynth-'))
+  const folder = temporaryFolder('tsynth-')
   return path.join(folder, name)
 }
 

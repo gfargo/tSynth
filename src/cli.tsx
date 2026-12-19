@@ -128,6 +128,7 @@ ${soundHelpText('tSynth')}
 ${settingsHelpText({
   file: defaultSettingsPath(),
   flags: ['output', 'stream', 'latency', 'undo', 'tempo'],
+  keysExample: { action: 'record', key: 'n' },
   more: '"exportFolder" sets where the export key and tsynth export (with no file named) save.',
 })}
 
