@@ -3,6 +3,8 @@ import { render } from 'ink-testing-library'
 import React from 'react'
 import { fitHeader as fitParts } from '@gfargo/tsoundkit/header'
 import type { LoopGrid } from '@gfargo/tsoundkit/looper'
+import { delay, eventually, plain } from '@gfargo/tsoundkit/testing'
+import { renderSized } from '@gfargo/tsoundkit/testing/ink'
 import type { SynthMachine } from '../machine.js'
 import App, {
   footerText,
@@ -12,29 +14,12 @@ import App, {
   loopWait,
   playParts,
 } from '../ui/app.js'
-import { renderSized } from './app-helpers.js'
 import { type FakeOutput, makeMachine, RATE } from './helpers.js'
-
-/**
-The frame's text without its colours and styles.
-*/
-const strip = (text = '') =>
-  text
-    .split(String.fromCodePoint(27))
-    .map((part, index) =>
-      index === 0 ? part : part.slice(part.indexOf('m') + 1)
-    )
-    .join('')
-
-const delay = async (ms: number) =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms)
-  })
 
 test('the screen shows the patch, the tempo, the panel and the keys', (t) => {
   const { machine } = makeMachine()
   const app = render(<App machine={machine} />)
-  const frame = strip(app.lastFrame())
+  const frame = plain(app.lastFrame())
   t.regex(frame, /tSynth/v)
   t.regex(frame, /Warm Pad/v)
   t.regex(frame, /96 BPM/v)
@@ -58,7 +43,7 @@ test('keys typed reach the machine', async (t) => {
   app.stdin.write(']')
   await delay(20)
   t.is(machine.state.octave, 6)
-  t.regex(strip(app.lastFrame()), /Keys play from C6/v)
+  t.regex(plain(app.lastFrame()), /Keys play from C6/v)
   app.stdin.write('[')
   await delay(20)
   t.is(machine.state.octave, 5)
@@ -67,14 +52,14 @@ test('keys typed reach the machine', async (t) => {
   t.true(machine.state.arpOn)
   app.stdin.write('?')
   await delay(20)
-  t.regex(strip(app.lastFrame()), /arpeggiator on \/ off/iv)
+  t.regex(plain(app.lastFrame()), /arpeggiator on \/ off/iv)
   app.stdin.write('x')
   await delay(20)
   // The help is open: other keys wait.
   t.is(machine.state.octave, 5)
   app.stdin.write('\u{1B}')
   await delay(60)
-  t.notRegex(strip(app.lastFrame()), /arpeggiator on \/ off/iv)
+  t.notRegex(plain(app.lastFrame()), /arpeggiator on \/ off/iv)
   app.unmount()
   machine.dispose()
 })
@@ -91,7 +76,7 @@ test('Tab and the arrows pick and turn a setting', async (t) => {
   app.stdin.write('\u{1B}[C')
   await delay(20)
   t.not(machine.patch, before)
-  t.regex(strip(app.lastFrame()), /Warm Pad\*/v)
+  t.regex(plain(app.lastFrame()), /Warm Pad\*/v)
   app.unmount()
   machine.dispose()
 })
@@ -250,11 +235,11 @@ test('the header says muted, even in the smallest window', async (t) => {
 
   const app = render(<App machine={machine} />)
   await delay(20)
-  t.regex(strip(app.lastFrame()).split('\n', 1)[0] ?? '', /muted/v)
+  t.regex(plain(app.lastFrame()).split('\n', 1)[0] ?? '', /muted/v)
   app.stdin.write('m')
   await delay(20)
   t.false(machine.muted)
-  t.notRegex(strip(app.lastFrame()).split('\n', 1)[0] ?? '', /muted/v)
+  t.notRegex(plain(app.lastFrame()).split('\n', 1)[0] ?? '', /muted/v)
   app.unmount()
   machine.dispose()
 })
@@ -407,21 +392,17 @@ test('the screen counts down as the beats go by', async (t) => {
   machine.playStop()
   const app = render(<App machine={machine} />)
   await delay(20)
-  const header = () => strip(app.lastFrame()).split('\n', 1)[0] ?? ''
+  const header = () => plain(app.lastFrame()).split('\n', 1)[0] ?? ''
   // The screen redraws on its own timer: look until it has.
-  const eventually = async (pattern: RegExp) => {
-    for (let tries = 0; tries < 100 && !pattern.test(header()); tries++) {
-      // eslint-disable-next-line no-await-in-loop
-      await delay(20)
-    }
-  }
+  const shows = async (pattern: RegExp) =>
+    eventually(() => pattern.test(header()), { every: 20 })
 
   t.regex(header(), /▶ starts on the next bar, in 4 beats/v)
   output.advance(BEAT / RATE)
-  await eventually(/in 3 beats/v)
+  await shows(/in 3 beats/v)
   t.regex(header(), /▶ starts on the next bar, in 3 beats/v)
   output.advance((2 * BAR - machine.engine.frame) / RATE)
-  await eventually(/▶ 1\.1 of 1 bar/v)
+  await shows(/▶ 1\.1 of 1 bar/v)
   t.regex(header(), /▶ 1\.1 of 1 bar/v)
   t.notRegex(header(), /starts/v)
   app.unmount()

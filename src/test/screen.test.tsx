@@ -1,7 +1,8 @@
 import test from 'ava'
 import React from 'react'
+import { delay, eventually } from '@gfargo/tsoundkit/testing'
+import { renderSized } from '@gfargo/tsoundkit/testing/ink'
 import App, { RELEASES_NOTICE } from '../ui/app.js'
-import { delay, eventually, renderSized } from './app-helpers.js'
 import { makeMachine } from './helpers.js'
 
 /*

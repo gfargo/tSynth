@@ -6,6 +6,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import test from 'ava'
 import { serializeLoop, type KeptLoop } from '@gfargo/tsoundkit/loop-file'
+import { temporaryFolder } from '@gfargo/tsoundkit/testing'
 
 const BIN = fileURLToPath(new URL('../bin.js', import.meta.url))
 
@@ -22,7 +23,7 @@ A config folder with a kept loop and, if given, an exportFolder setting, and
 an empty folder to run from.
 */
 const setup = (settings: Record<string, unknown> = {}) => {
-  const made = fs.mkdtempSync(path.join(os.tmpdir(), 'tsynth-'))
+  const made = temporaryFolder('tsynth-')
   const root = fs.realpathSync(made)
   const config = path.join(root, 'config')
   const cwd = path.join(root, 'cwd')
