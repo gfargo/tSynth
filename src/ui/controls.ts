@@ -10,6 +10,7 @@ import type { Key } from 'ink'
 import {
   APP_CHARS,
   KEY_OFFSETS,
+  KEYS,
   OCTAVE_KEYS,
   sharedAction,
   type SynthAction,
@@ -95,7 +96,7 @@ export class Controls {
     for (const [each, flags] of splitKeys(input, key)) {
       // On the too-small screen only Ctrl+C, Ctrl+Z, Esc and releases act:
       // the rest would change what can't be seen.
-      if (tooSmall && !tooSmallAllows(each, flags)) {
+      if (tooSmall && !tooSmallAllows(each, flags, KEYS)) {
         continue
       }
 

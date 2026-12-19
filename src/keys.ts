@@ -1,7 +1,7 @@
 import {
+  actionFor,
   formatBinding,
   keyMap,
-  matchesBinding,
   type ActionKeys,
   type KeyMap,
   type SharedAction,
@@ -151,15 +151,7 @@ The shared action a key press stands for, if any.
 */
 export const sharedAction = (
   press: KeyPress<KeyName | 'delete'>
-): SynthAction | undefined => {
-  for (const [action, { keys }] of Object.entries(KEYS)) {
-    if (keys.some((binding) => matchesBinding(binding, press))) {
-      return action as SynthAction
-    }
-  }
-
-  return undefined
-}
+): SynthAction | undefined => actionFor(KEYS, press) as SynthAction | undefined
 
 /**
 How the help writes a shared action's keys: `-`, `Enter`.

@@ -168,7 +168,7 @@ Every key is optional, and a flag typed on the command line wins over the file. 
 { "keys": { "record": "r", "playStop": ["Space", "p"], "help": "h" } }
 ```
 
-The actions are `record`, `playStop`, `takeBackNote`, `takeBackLayer`, `bringBack`, `clear`, `tempoDown`, `tempoUp`, `tapTempo`, `click`, `quantize`, `snapLoop`, `exportMidi`, `help` and `silence`. A key is `Enter`, `Space`, `Esc`, `Tab`, `Backspace`, `Delete`, an arrow, or a letter, digit or symbol, with `Ctrl+`, `Alt+` or `Shift+` in front.
+The actions are `record`, `playStop`, `takeBackNote`, `takeBackLayer`, `bringBack`, `clear`, `tempoDown`, `tempoUp`, `tapTempo`, `click`, `quantize`, `snapLoop`, `exportMidi`, `help` and `silence`. A key is `Enter`, `Space`, `Esc`, `Tab`, `Backspace`, `Delete`, an arrow, or a letter, digit or symbol, with `Ctrl+`, `Alt+` or `Shift+` in front. `tempoUp` and `tempoDown` can't be on a key that needs Shift, because Shift makes them step by 5. Where a terminal sends Alt with every key, a key still works as it does without Alt.
 
 What can't be bound: `quit` and `suspend` stay on Ctrl+C and Ctrl+Z, and no other action can take those. F1 to F12, Home, End, Insert, PgUp and PgDn can't be used. `sampleSets` isn't an action in tSynth, as it plays its own patches. A key that tSynth already uses (the note keys, `Z X [ ]`, `C`, `Q`, `R`, `V`, `M`, `1`-`4`, `Tab` and the arrows) or another action has is turned down: the action keeps its key, and the problem is shown at the start. The footer and the help show the keys you chose.
 
