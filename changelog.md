@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/gfargo/tSynth/compare/v0.12.0...v0.12.1) (2026-12-19)
+
+
+### 🐞 Bug Fixes
+
+* move to tSoundKit 0.30.1, which keeps SoX fed so it never runs dry ([#39](https://github.com/gfargo/tSynth/issues/39)) ([d83fbd5](https://github.com/gfargo/tSynth/commit/d83fbd5db636a58817685043547887f085937f74))
+
 ## [0.12.0](https://github.com/gfargo/tSynth/compare/v0.11.0...v0.12.0) (2026-12-19)
 
 
