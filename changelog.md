@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/gfargo/tSynth/compare/v0.10.0...v0.11.0) (2026-12-19)
+
+
+### 🌟 New Features
+
+* move to tSoundKit 0.28 (shared help and start-up, fixes) ([#35](https://github.com/gfargo/tSynth/issues/35)) ([18352da](https://github.com/gfargo/tSynth/commit/18352dafd7fa194518acccc3ba0394ffdbc13524))
+
 ## [0.10.0](https://github.com/gfargo/tSynth/compare/v0.9.0...v0.10.0) (2026-12-19)
 
 
