@@ -30,6 +30,7 @@ import {
   MAX_UNDO_STEPS,
   undoBudgetProblem,
 } from '@gfargo/tsoundkit/undo'
+import { checkTerminal, readFlags } from '@gfargo/tsoundkit/cli'
 import meow from 'meow'
 import React from 'react'
 import { actionKeyLabel, applyKeysSetting } from '@gfargo/tsoundkit/keymap'
@@ -42,7 +43,7 @@ import {
   MAX_LOOPS,
   wavProblem,
 } from './export.js'
-import { FLAGS } from './flags.js'
+import { FLAGS, LAUNCH } from './flags.js'
 import { APP_KEYS, KEYS, keysFor } from './keys.js'
 import { SynthMachine } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
@@ -66,8 +67,10 @@ const loopFile = loopPath('tsynth')
 const stateFile = defaultStatePath()
 
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation -- the help shows literal {rate} placeholders */
-const cli = meow(
-  `
+const cli = readFlags(
+  () =>
+    meow(
+      `
   Usage
     $ tsynth                   Play
     $ tsynth patches           List the patches tSynth comes with
@@ -147,10 +150,12 @@ ${helpSections()
   )
   .join('\n')}
 `,
-  {
-    importMeta: import.meta,
-    flags: FLAGS,
-  }
+      {
+        importMeta: import.meta,
+        flags: FLAGS,
+      }
+    ),
+  LAUNCH
 )
 /* eslint-enable unicorn/no-incorrect-template-string-interpolation -- end of help text */
 
@@ -292,6 +297,10 @@ if (cli.input[0] === 'export') {
 } else if (cli.input.length > 0) {
   fail(`Unknown command "${cli.input[0]}". Run tsynth --help.`)
 }
+
+// Checked after the flags, so a mistyped flag in a script is named as such
+// rather than as a missing terminal.
+checkTerminal(LAUNCH)
 
 const { values: settings, problems: settingsProblems } = readSettings()
 // The user's keys for the shared actions, before anything shows a key.
