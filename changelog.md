@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/gfargo/tSynth/compare/v0.8.0...v0.9.0) (2026-12-19)
+
+
+### 🌟 New Features
+
+* move to tSoundKit 0.25 (safe saved files, WAV export in slices, sync wording) ([#31](https://github.com/gfargo/tSynth/issues/31)) ([28d5cec](https://github.com/gfargo/tSynth/commit/28d5cec16dd040a78c2451c8f50a53ff6c8ca7c0))
+
 ## [0.8.0](https://github.com/gfargo/tSynth/compare/v0.7.1...v0.8.0) (2026-12-19)
 
 
