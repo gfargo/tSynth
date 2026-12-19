@@ -152,7 +152,7 @@ test('a player that stopped working shows as a problem, down to the narrowest he
     sound: { failed: true },
   })
   const failed = parts.find((part) => part.text === 'sound: failed')
-  t.is(failed?.problem, true)
+  t.true(failed?.problem)
   for (const width of [38, 60]) {
     t.true(
       fitParts(parts, width).some((part) => part.problem === true),
