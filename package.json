@@ -1,6 +1,6 @@
 {
   "name": "@gfargo/tsynth",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "A polyphonic synth for your terminal: two oscillators, a filter with its own envelope, an LFO, an arpeggiator and one-key chords, with patches to start from and a looper to play over. Built with React and Ink.",
   "license": "MIT",
   "repository": "github:gfargo/tSynth",
