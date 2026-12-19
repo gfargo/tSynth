@@ -181,7 +181,7 @@ tsynth export loop.mid             # a MIDI track for your DAW
 tsynth export                     # a new .wav in your exportFolder
 ```
 
-The WAV keeps the patch's release ringing out after the last note. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. With no file name, `tsynth export` writes a new `tsynth-loop-<time>.wav` in the `exportFolder` setting's folder (made if it isn't there), or in the folder you're in if it isn't set. A path you type wins, and a relative one starts from the folder you're in. `9` inside tSynth writes both files to the same place, with a new name each time.
+The WAV keeps the patch's release ringing out after the last note. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. With no file name, `tsynth export` writes a new `tsynth-loop-<time>.wav` in the `exportFolder` setting's folder (made if it isn't there), or in the folder you're in if it isn't set. A path you type wins, and a relative one starts from the folder you're in. `9` inside tSynth writes both files to the same place, with a new name each time. The WAV is rendered and written in slices, so the screen keeps drawing and the sound keeps playing, and the message line shows how far it has got, such as `Writing tsynth-loop-20261219-101500.wav… 40%`. A WAV file can be at most 20 minutes long (counting the loops, not the tail), and a longer one is turned down before any work is done. A file is written whole or not at all.
 
 ### Playing with tDrums, tPiano, tBass and tBand
 

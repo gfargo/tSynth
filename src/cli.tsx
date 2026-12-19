@@ -39,12 +39,15 @@ import { checkTerminal, readFlags } from '@gfargo/tsoundkit/cli'
 import meow from 'meow'
 import React from 'react'
 import { actionKeyLabel, applyKeysSetting } from '@gfargo/tsoundkit/keymap'
+import { exportProgressText, exportWav } from '@gfargo/tsoundkit/wav-export'
 import { CHANNELS, SynthEngine } from './engine.js'
 import {
+  EXPORT_RATE,
   exportFormat,
+  exportSeconds,
   loopToMidi,
-  loopToWav,
   MAX_LOOPS,
+  renderLoop,
   wavProblem,
 } from './export.js'
 import { FLAGS, LAUNCH } from './flags.js'
@@ -225,19 +228,36 @@ const notices: string[] = []
 
 /**
 Write the loop to `file`, `loops` times through, as WAV with `patch` or as
-MIDI. `replace` false refuses to write over a file that's there.
+MIDI. `replace` false refuses to write over a file that's there. A WAV is
+rendered and written in slices, so the app keeps drawing and playing, and
+`onProgress` hears how far it has got.
 */
 const writeExport = async (
   file: string,
   loop: KeptLoop,
   patch: Patch,
-  { replace = false, loops = 1 }: { replace?: boolean; loops?: number } = {}
+  {
+    replace = false,
+    loops = 1,
+    onProgress,
+  }: {
+    replace?: boolean
+    loops?: number
+    onProgress?: (fraction: number) => void
+  } = {}
 ): Promise<void> => {
-  const data =
-    exportFormat(file) === 'mid'
-      ? loopToMidi(loop, { loops })
-      : await loopToWav(loop, patch, { loops })
-  await fs.promises.writeFile(file, data, { flag: replace ? 'w' : 'wx' })
+  if (exportFormat(file) === 'mid') {
+    await fs.promises.writeFile(file, loopToMidi(loop, { loops }), {
+      flag: replace ? 'w' : 'wx',
+    })
+    return
+  }
+
+  await exportWav(file, renderLoop(loop, patch, { loops }), {
+    sampleRate: EXPORT_RATE,
+    seconds: exportSeconds(loop, loops),
+    onProgress,
+  })
 }
 
 if (cli.input[0] === 'export') {
@@ -491,7 +511,12 @@ const onExport = async (): Promise<string> => {
     name: 'tsynth-loop',
   })
   const { patch } = machine
-  await writeExport(target.file('.wav'), loop, patch)
+  const name = path.basename(target.file('.wav'))
+  await writeExport(target.file('.wav'), loop, patch, {
+    onProgress(fraction) {
+      machine.say(exportProgressText(name, fraction))
+    },
+  })
   await writeExport(target.file('.mid'), loop, patch)
   return savedText(target)
 }

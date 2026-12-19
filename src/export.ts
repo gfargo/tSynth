@@ -1,11 +1,16 @@
 import path from 'node:path'
-import { setImmediate } from 'node:timers/promises'
 import { Limiter } from '@gfargo/tsoundkit/dsp'
 import type { KeptLoop } from '@gfargo/tsoundkit/loop-file'
 import { PPQ } from '@gfargo/tsoundkit/looper'
 import { encodeMidi } from '@gfargo/tsoundkit/midi'
 import type { Patch } from '@gfargo/tsoundkit/patches'
-import { encodeWav } from '@gfargo/tsoundkit/wav'
+import {
+  runSlices,
+  wavInSlices,
+  wavLengthProblem,
+  type RunSlicesOptions,
+  type SliceWork,
+} from '@gfargo/tsoundkit/wav-export'
 import { CHANNELS, SynthEngine } from './engine.js'
 
 export const EXPORT_RATE = 44_100
@@ -16,16 +21,12 @@ pad's release, short enough that a drone doesn't run on.
 */
 export const MAX_TAIL_SECONDS = 8
 
-/**
-The longest loop a WAV is written for, in seconds. The file is built in
-memory.
-*/
-export const MAX_WAV_SECONDS = 20 * 60
+export { MAX_WAV_SECONDS } from '@gfargo/tsoundkit/wav-export'
 
 const BLOCK = 512
 
 /**
-Frames rendered between pauses, so the app keeps playing while it exports.
+Frames rendered between slices, so the app keeps playing while it exports.
 */
 const SLICE = 8192
 
@@ -68,18 +69,20 @@ export const loopToMidi = (
 
 /**
 Render the loop with `patch`, `loops` times through and then its tail, as
-it plays in tSynth. Gives way to the app between slices of work.
+it plays in tSynth: the audio as interleaved stereo, starting on the first
+frame. Work done a slice at a time, for `runSlices` or `exportWav` to give
+way to the app between slices.
 
-@yields Each block of audio, interleaved stereo.
+@yields How far it has got, from 0 to 1, after each slice.
 */
-async function* renderLoop(
+export function* renderLoop(
   loop: KeptLoop,
   patch: Patch,
   {
     loops = 1,
     sampleRate = EXPORT_RATE,
-  }: { loops?: number; sampleRate?: number }
-): AsyncGenerator<Float32Array> {
+  }: { loops?: number; sampleRate?: number } = {}
+): SliceWork<Float32Array> {
   const engine = new SynthEngine(sampleRate, patch)
   const framesPerTick = (60 * sampleRate) / (loop.tempo * PPQ)
   const passFrames = loop.loopTicks * framesPerTick
@@ -97,52 +100,25 @@ async function* renderLoop(
   const end = Math.round(loops * passFrames)
   const limit = end + Math.round(MAX_TAIL_SECONDS * sampleRate)
   const limiter = new Limiter({ sampleRate, channels: CHANNELS })
+  const blocks: Float32Array[] = []
   let sinceYield = 0
   while (
     engine.frame < end ||
     (engine.frame < limit && engine.synth.sounding > 0)
   ) {
-    yield limiter.process(engine.render(BLOCK))
+    blocks.push(limiter.process(engine.render(BLOCK)))
     sinceYield += BLOCK
     if (sinceYield < SLICE) {
       continue
     }
 
     sinceYield = 0
-    // eslint-disable-next-line no-await-in-loop -- one slice at a time
-    await setImmediate()
+    // Rendering is most of the work, so it is most of the progress.
+    yield Math.min(1, engine.frame / limit)
   }
 
   // The limiter holds back its look-ahead: let it out.
-  yield limiter.process(new Float32Array(limiter.latency * CHANNELS))
-}
-
-/**
-Why the loop can't be written as a WAV file, or undefined.
-*/
-export const wavProblem = (loop: KeptLoop, loops = 1): string | undefined =>
-  loopSeconds(loop) * loops > MAX_WAV_SECONDS
-    ? `Too long for a WAV file: the most is ${MAX_WAV_SECONDS / 60} minutes`
-    : undefined
-
-/**
-The loop as a WAV file, played with `patch`.
-*/
-export const loopToWav = async (
-  loop: KeptLoop,
-  patch: Patch,
-  options: { loops?: number; sampleRate?: number } = {}
-): Promise<Uint8Array> => {
-  const sampleRate = options.sampleRate ?? EXPORT_RATE
-  const limiter = new Limiter({ sampleRate, channels: CHANNELS })
-  const blocks: Float32Array[] = []
-  // Array.fromAsync isn't in the ES2024 library tSynth builds against.
-  // eslint-disable-next-line unicorn/prefer-array-from-async
-  for await (const block of renderLoop(loop, patch, options)) {
-    blocks.push(block)
-  }
-
-  // Skip the limiter's delay, so the loop starts on the first frame.
+  blocks.push(limiter.process(new Float32Array(limiter.latency * CHANNELS)))
   let total = 0
   for (const block of blocks) {
     total += block.length
@@ -155,12 +131,44 @@ export const loopToWav = async (
     at += block.length
   }
 
-  return encodeWav(
-    audio.subarray(limiter.latency * CHANNELS),
-    sampleRate,
-    CHANNELS
-  )
+  // Skip the limiter's delay, so the loop starts on the first frame.
+  return audio.subarray(limiter.latency * CHANNELS)
 }
+
+/**
+How long the loop plays in a WAV file, in seconds, `loops` times through
+(not counting the tail).
+*/
+export const exportSeconds = (loop: KeptLoop, loops = 1): number =>
+  loopSeconds(loop) * loops
+
+/**
+Why the loop can't be written as a WAV file, or undefined.
+*/
+export const wavProblem = (loop: KeptLoop, loops = 1): string | undefined =>
+  wavLengthProblem(exportSeconds(loop, loops))
+
+/**
+The loop as a WAV file, played with `patch`. It gives way to the event loop
+between slices, so the screen keeps drawing; `pause` and `onProgress` are
+`runSlices`' own.
+*/
+export const loopToWav = async (
+  loop: KeptLoop,
+  patch: Patch,
+  {
+    loops,
+    sampleRate = EXPORT_RATE,
+    ...run
+  }: { loops?: number; sampleRate?: number } & RunSlicesOptions = {}
+): Promise<Uint8Array> =>
+  runSlices(
+    wavInSlices(renderLoop(loop, patch, { loops, sampleRate }), {
+      sampleRate,
+      channels: CHANNELS,
+    }),
+    run
+  )
 
 /**
 The most times `--loops` plays the loop through.
