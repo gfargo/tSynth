@@ -8,15 +8,17 @@ import test from 'ava'
 const bin = path.join(import.meta.dirname, '..', 'bin.js')
 
 // Runs the real command with a home of its own and no terminal.
-const run = (...args: string[]) => {
+const run = (...arguments_: string[]) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tsynth-flags-'))
-  const result = spawnSync(process.execPath, [bin, ...args], {
+  const result = spawnSync(process.execPath, [bin, ...arguments_], {
     encoding: 'utf8',
     env: {
       ...process.env,
+      /* eslint-disable @typescript-eslint/naming-convention -- environment variables */
       HOME: home,
       XDG_CONFIG_HOME: path.join(home, 'config'),
       APPDATA: path.join(home, 'config'),
+      /* eslint-enable @typescript-eslint/naming-convention */
     },
   })
   return {

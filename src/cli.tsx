@@ -120,7 +120,11 @@ const cli = readFlags(
     Defaults for --output, --stream, --latency, --undo and --tempo, and
     "theme" (auto, dark or light), can be kept in ${defaultSettingsPath()}
     as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
-    where the export key and tsynth export (with no file named) save. Flags typed on the command line win.
+    where the export key and tsynth export (with no file named) save.
+    "playerBuffer" (1 to 4, default 1) makes the sound player's buffer
+    bigger for fewer dropouts. "keys" moves the shared keys, e.g.
+    {"keys": {"record": "r"}}; the keys listed below are the defaults.
+    Flags typed on the command line win.
 
   Playing together
     Start tSynth, tPiano, tDrums, tBass or tBand with --sync in separate

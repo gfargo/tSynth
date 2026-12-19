@@ -243,7 +243,7 @@ yarn screenshots  # retake the readme's screenshots (needs tmux; ffmpeg for the 
 - `src/engine.ts` plays the notes on tSoundKit's polyphonic synth, on their exact sample.
 - `src/panel.ts` lays out the panel's sections and rows; `src/state.ts` saves and loads patches.
 - The synth voice, the patches, the arpeggiator, chord shapes, the looper, key press and release, the shared key map, settings, sync, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
-- `scripts/screenshots.mjs` retakes the pictures in `media` from the built app, in tmux, with nothing from your home folder. `yarn screenshots tsynth-help` retakes just one.
+- `scripts/scenes.mjs` lists the pictures in `media`, and `yarn screenshots` (`tsoundkit-shots`) retakes them from the built app, in tmux, with nothing from your home folder. `yarn screenshots tsynth-help` retakes just one.
 
 ## Releasing
 
