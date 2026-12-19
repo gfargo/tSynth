@@ -1,13 +1,13 @@
 import React from 'react'
 import type { InputMode } from '@gfargo/tsoundkit/key-tracker'
-import type { KeyMap } from '@gfargo/tsoundkit/keymap'
+import { type KeyMap, actionKeyLabel } from '@gfargo/tsoundkit/keymap'
 import {
   HelpScreen,
   KEY_RELEASE_TEXT,
   layoutHelp,
   type HelpLayout,
 } from '@gfargo/tsoundkit/ink'
-import { keysFor, labelFor } from '../keys.js'
+import { KEYS, keysFor, labelFor } from '../keys.js'
 import { COLORS } from './theme.js'
 
 const shared = (action: keyof KeyMap): readonly [string, string] => [
@@ -16,13 +16,14 @@ const shared = (action: keyof KeyMap): readonly [string, string] => [
 ]
 
 /**
-Every key, grouped. The keys tSynth shares with tPiano, tDrums, tBass and
+Every key, grouped, with the shared keys where the keys setting has put
+them, so call it after the settings are read. The keys tSynth shares with tPiano, tDrums, tBass and
 tBand come from the shared key map (keys.ts). The `--help` text lists them
 too.
 */
-export const HELP_SECTIONS: ReadonlyArray<
+export const helpSections = (): ReadonlyArray<
   readonly [string, ReadonlyArray<readonly [string, string]>]
-> = [
+> => [
   [
     'Play',
     [
@@ -108,21 +109,26 @@ export type HelpProps = {
 }
 
 /**
-The notes under the keys. Exported for tests.
+The notes under the keys, naming the shared keys as they are now. Exported
+for tests.
 */
-export const HELP_NOTES = [
-  'Enter records from your first note. Enter again closes the loop and keeps recording over it, a layer each pass; Enter once more just plays.',
-  'With the arpeggiator on, held keys play one note at a time in time with the loop; with hold on, they keep going after you let go. Held while recording over the loop, they go in once, for one pass, then the loop plays them.',
-  'V and 1-4 switch patch at once; a patch changed since it was picked shows "*", and Ctrl+Y brings it back after a switch.',
-  'Your patches, your kept slots and the loop are saved as you go.',
-]
+export const helpNotesText = (): string[] => {
+  const record = actionKeyLabel(KEYS, 'record', { first: true })
+  const bringBack = actionKeyLabel(KEYS, 'bringBack', { first: true })
+  return [
+    `${record} records from your first note. ${record} again closes the loop and keeps recording over it, a layer each pass; ${record} once more just plays.`,
+    'With the arpeggiator on, held keys play one note at a time in time with the loop; with hold on, they keep going after you let go. Held while recording over the loop, they go in once, for one pass, then the loop plays them.',
+    `V and 1-4 switch patch at once; a patch changed since it was picked shows "*", and ${bringBack} brings it back after a switch.`,
+    'Your patches, your kept slots and the loop are saved as you go.',
+  ]
+}
 
 const helpNotes = ({
   syncText,
   problems = [],
 }: Pick<HelpProps, 'syncText' | 'problems'>): string[] => [
   ...problems,
-  ...HELP_NOTES,
+  ...helpNotesText(),
   ...(syncText === undefined
     ? []
     : [`${syncText}; tempo changes reach every app`]),
@@ -132,7 +138,7 @@ const helpNotes = ({
 How the help is laid out in this much room: its columns and pages.
 */
 export const helpLayout = (props: HelpProps): HelpLayout =>
-  layoutHelp(HELP_SECTIONS, {
+  layoutHelp(helpSections(), {
     width: props.width,
     height: props.height,
     notes: [...helpNotes(props), KEY_RELEASE_TEXT[props.mode]],
@@ -146,7 +152,7 @@ export default function Help(props: HelpProps) {
   const { width, height, mode, page = 0 } = props
   return (
     <HelpScreen
-      sections={HELP_SECTIONS}
+      sections={helpSections()}
       width={width}
       height={height}
       keyColor={COLORS.brand}

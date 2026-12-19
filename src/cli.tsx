@@ -30,8 +30,10 @@ import {
   MAX_UNDO_STEPS,
   undoBudgetProblem,
 } from '@gfargo/tsoundkit/undo'
+import { checkTerminal, readFlags } from '@gfargo/tsoundkit/cli'
 import meow from 'meow'
 import React from 'react'
+import { actionKeyLabel, applyKeysSetting } from '@gfargo/tsoundkit/keymap'
 import { CHANNELS, SynthEngine } from './engine.js'
 import {
   exportFormat,
@@ -41,8 +43,8 @@ import {
   MAX_LOOPS,
   wavProblem,
 } from './export.js'
-import { FLAGS } from './flags.js'
-import { keysFor } from './keys.js'
+import { FLAGS, LAUNCH } from './flags.js'
+import { APP_KEYS, KEYS, keysFor } from './keys.js'
 import { SynthMachine } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
 import {
@@ -59,14 +61,16 @@ import {
 } from './state.js'
 import { joinOthers, streamClock, SynthSync } from './sync.js'
 import App from './ui/app.js'
-import { HELP_SECTIONS, helpTextLine } from './ui/help.js'
+import { helpSections, helpTextLine } from './ui/help.js'
 
 const loopFile = loopPath('tsynth')
 const stateFile = defaultStatePath()
 
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation -- the help shows literal {rate} placeholders */
-const cli = meow(
-  `
+const cli = readFlags(
+  () =>
+    meow(
+      `
   Usage
     $ tsynth                   Play
     $ tsynth patches           List the patches tSynth comes with
@@ -116,7 +120,11 @@ const cli = meow(
     Defaults for --output, --stream, --latency, --undo and --tempo, and
     "theme" (auto, dark or light), can be kept in ${defaultSettingsPath()}
     as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
-    where the export key and tsynth export (with no file named) save. Flags typed on the command line win.
+    where the export key and tsynth export (with no file named) save.
+    "playerBuffer" (1 to 4, default 1) makes the sound player's buffer
+    bigger for fewer dropouts. "keys" moves the shared keys, e.g.
+    {"keys": {"record": "r"}}; the keys listed below are the defaults.
+    Flags typed on the command line win.
 
   Playing together
     Start tSynth, tPiano, tDrums, tBass or tBand with --sync in separate
@@ -137,17 +145,21 @@ const cli = meow(
     colors to suit; "theme": "dark" or "light" in the settings file picks
     one. Set NO_COLOR to draw without colors. Held keys and the picked
     setting then show in reverse video.
-${HELP_SECTIONS.map(
-  ([title, keys]) =>
-    `\n  Keys: ${title.toLowerCase()}\n${keys
-      .map(([key, what]) => helpTextLine(key, what))
-      .join('\n')}`
-).join('\n')}
+${helpSections()
+  .map(
+    ([title, keys]) =>
+      `\n  Keys: ${title.toLowerCase()}\n${keys
+        .map(([key, what]) => helpTextLine(key, what))
+        .join('\n')}`
+  )
+  .join('\n')}
 `,
-  {
-    importMeta: import.meta,
-    flags: FLAGS,
-  }
+      {
+        importMeta: import.meta,
+        flags: FLAGS,
+      }
+    ),
+  LAUNCH
 )
 /* eslint-enable unicorn/no-incorrect-template-string-interpolation -- end of help text */
 
@@ -290,8 +302,18 @@ if (cli.input[0] === 'export') {
   fail(`Unknown command "${cli.input[0]}". Run tsynth --help.`)
 }
 
+// Checked after the flags, so a mistyped flag in a script is named as such
+// rather than as a missing terminal.
+checkTerminal(LAUNCH)
+
 const { values: settings, problems: settingsProblems } = readSettings()
-for (const text of settingsProblems) {
+// The user's keys for the shared actions, before anything shows a key.
+const keyProblems = applyKeysSetting(KEYS, settings.keys, {
+  own: APP_KEYS,
+  app: 'tSynth',
+  source: defaultSettingsPath(),
+})
+for (const text of [...settingsProblems, ...keyProblems]) {
   problems.push({ text, id: text })
 }
 
@@ -338,6 +360,7 @@ const [{ output, problems: soundProblems }, link] = await Promise.all([
     prefer: options.output,
     streamCommand: options.stream,
     latency: options.latency,
+    playerBuffer: options.playerBuffer,
   }),
   cli.flags.sync
     ? joinOthers(options.tempo ?? kept.loop?.tempo ?? 120).catch(() => {
@@ -392,7 +415,7 @@ if (kept.loop !== undefined) {
   }
 
   notices.push(
-    `Your last loop is open (${describeLoop(kept.loop)}): Space plays it`
+    `Your last loop is open (${describeLoop(kept.loop)}): ${actionKeyLabel(KEYS, 'playStop', { first: true })} plays it`
   )
 }
 
@@ -456,7 +479,7 @@ and as MIDI.
 const onExport = async (): Promise<string> => {
   const loop = machine.looper.kept()
   if (loop === undefined) {
-    return 'No loop to export yet: Enter records one'
+    return `No loop to export yet: ${actionKeyLabel(KEYS, 'record', { first: true })} records one`
   }
 
   const tooLong = wavProblem(loop)

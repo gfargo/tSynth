@@ -146,17 +146,31 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 }
 ```
 
-| Key            | Same as     | Value                                                                                                                          |
-| -------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `output`       | `--output`  | A player name, or `none`                                                                                                       |
-| `stream`       | `--stream`  | A command that plays raw audio from stdin                                                                                      |
-| `latency`      | `--latency` | Output latency in seconds                                                                                                      |
-| `undo`         | `--undo`    | Notes `Backspace` can take back, 0 to 1000                                                                                     |
-| `tempo`        | `--tempo`   | Tempo in BPM, 40 to 240                                                                                                        |
-| `exportFolder` |             | Where the export key and `tsynth export` with no file name save (the folder you started in unless set; made if it isn't there) |
-| `theme`        |             | `auto` (the default: from the terminal's background), `dark` or `light`                                                        |
+| Key            | Same as     | Value                                                                                                                                              |
+| -------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `output`       | `--output`  | A player name, or `none`                                                                                                                           |
+| `stream`       | `--stream`  | A command that plays raw audio from stdin                                                                                                          |
+| `latency`      | `--latency` | Output latency in seconds                                                                                                                          |
+| `playerBuffer` |             | Makes the sound player's buffer 1 to 4 times bigger (default 1): more delay, fewer dropouts on a slow or busy machine. ffplay has no buffer to set |
+| `keys`         |             | Moves shared keys, see below                                                                                                                       |
+| `undo`         | `--undo`    | Notes `Backspace` can take back, 0 to 1000                                                                                                         |
+| `tempo`        | `--tempo`   | Tempo in BPM, 40 to 240                                                                                                                            |
+| `exportFolder` |             | Where the export key and `tsynth export` with no file name save (the folder you started in unless set; made if it isn't there)                     |
+| `theme`        |             | `auto` (the default: from the terminal's background), `dark` or `light`                                                                            |
 
-Every key is optional, and a flag typed on the command line wins over the file.
+Every key is optional, and a flag typed on the command line wins over the file. tSynth only streams, so a `player` in the file has no effect and is named as a problem at the start.
+
+#### Moving keys
+
+`keys` moves the keys tSynth shares with the other apps. It maps an action to a key, or a list of keys:
+
+```json
+{ "keys": { "record": "r", "playStop": ["Space", "p"], "help": "h" } }
+```
+
+The actions are `record`, `playStop`, `takeBackNote`, `takeBackLayer`, `bringBack`, `clear`, `tempoDown`, `tempoUp`, `tapTempo`, `click`, `quantize`, `snapLoop`, `exportMidi`, `help` and `silence`. A key is `Enter`, `Space`, `Esc`, `Tab`, `Backspace`, `Delete`, an arrow, or a letter, digit or symbol, with `Ctrl+`, `Alt+` or `Shift+` in front.
+
+What can't be bound: `quit` and `suspend` stay on Ctrl+C and Ctrl+Z, and no other action can take those. F1 to F12, Home, End, Insert, PgUp and PgDn can't be used. `sampleSets` isn't an action in tSynth, as it plays its own patches. A key that tSynth already uses (the note keys, `Z X [ ]`, `C`, `Q`, `R`, `V`, `M`, `1`-`4`, `Tab` and the arrows) or another action has is turned down: the action keeps its key, and the problem is shown at the start. The footer and the help show the keys you chose.
 
 ### Exporting
 
@@ -229,7 +243,7 @@ yarn screenshots  # retake the readme's screenshots (needs tmux; ffmpeg for the 
 - `src/engine.ts` plays the notes on tSoundKit's polyphonic synth, on their exact sample.
 - `src/panel.ts` lays out the panel's sections and rows; `src/state.ts` saves and loads patches.
 - The synth voice, the patches, the arpeggiator, chord shapes, the looper, key press and release, the shared key map, settings, sync, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
-- `scripts/screenshots.mjs` retakes the pictures in `media` from the built app, in tmux, with nothing from your home folder. `yarn screenshots tsynth-help` retakes just one.
+- `scripts/scenes.mjs` lists the pictures in `media`, and `yarn screenshots` (`tsoundkit-shots`) retakes them from the built app, in tmux, with nothing from your home folder. `yarn screenshots tsynth-help` retakes just one.
 
 ## Releasing
 

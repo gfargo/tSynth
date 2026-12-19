@@ -1,7 +1,7 @@
 import test from 'ava'
 import { keyClashes, unexpectedKeyDifferences } from '@gfargo/tsoundkit/keymap'
 import { APP_KEYS, KEYS, midiForKey, sharedAction } from '../keys.js'
-import { HELP_SECTIONS, helpTextLine } from '../ui/help.js'
+import { helpSections, helpTextLine } from '../ui/help.js'
 
 const press = (
   char: string,
@@ -32,7 +32,7 @@ test('Ctrl+Y brings back, beside Backspace in the help', (t) => {
     'bringBack'
   )
   t.is(sharedAction(press('y')), undefined)
-  const loop = HELP_SECTIONS.find(([title]) => title === 'Loop')?.[1] ?? []
+  const loop = helpSections().find(([title]) => title === 'Loop')?.[1] ?? []
   const keys = loop.map(([key]) => key)
   t.is(keys.indexOf('Ctrl+Y'), keys.indexOf('Backspace') + 2)
   t.true(
@@ -70,12 +70,12 @@ test('the octave keys are Z X and [ ], and the help says so', (t) => {
     APP_KEYS['octave']?.keys.map(({ char }) => char),
     ['z', 'x', '[', ']']
   )
-  const play = HELP_SECTIONS.find(([title]) => title === 'Play')?.[1] ?? []
+  const play = helpSections().find(([title]) => title === 'Play')?.[1] ?? []
   t.true(play.some(([key]) => key === 'Z X  [ ]'))
 })
 
 test('every key in the --help text keeps a space before what it does', (t) => {
-  for (const [, keys] of HELP_SECTIONS) {
+  for (const [, keys] of helpSections()) {
     for (const [key, what] of keys) {
       const line = helpTextLine(key, what)
       t.true(line.includes(`${key} `) || line.includes(`${key}\n`), key)
@@ -96,7 +96,7 @@ test('M mutes, as in tPiano, and the help says so', (t) => {
     APP_KEYS['mute']?.keys.map(({ char }) => char),
     ['m']
   )
-  const app = HELP_SECTIONS.find(([title]) => title === 'App')?.[1] ?? []
+  const app = helpSections().find(([title]) => title === 'App')?.[1] ?? []
   t.true(app.some(([key, what]) => key === 'M' && what === 'mute on / off'))
 })
 
@@ -104,10 +104,9 @@ test('* snaps the loop and 8 picks the grid, and the help says which', (t) => {
   t.is(sharedAction(press('8')), 'quantize')
   t.is(sharedAction(press('8', undefined, true)), 'snapLoop')
   const loop = new Map(
-    HELP_SECTIONS.find(([title]) => title === 'Loop')![1].map(([key, what]) => [
-      what,
-      key,
-    ])
+    helpSections()
+      .find(([title]) => title === 'Loop')![1]
+      .map(([key, what]) => [what, key])
   )
   t.is(loop.get('grid for new notes'), '8')
   t.is(loop.get('snap the loop to the grid'), '*')
