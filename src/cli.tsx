@@ -371,7 +371,7 @@ if (loopLock.held) {
 
 const kept = cli.flags.fresh || !loopLock.held ? {} : readLoop(loopFile)
 if (kept.problem !== undefined) {
-  problems.push({ text: kept.problem, id: 'loop' })
+  problems.push({ text: kept.problem, id: 'loop', short: kept.short })
 }
 
 const engine = new SynthEngine(SAMPLE_RATE, state.patch, state.arp)
