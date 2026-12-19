@@ -2,7 +2,6 @@ import {
   LoopSync,
   MAX_TEMPO,
   MIN_TEMPO,
-  type BeatLink,
   type FrameClock,
   type Looper,
 } from '@gfargo/tsoundkit/looper'
@@ -11,6 +10,7 @@ import {
   joinSync,
   SyncFollower,
   type HeardClock,
+  type SyncPort,
 } from '@gfargo/tsoundkit/sync'
 
 /**
@@ -21,7 +21,7 @@ export const SYNC_APP = 'tsynth'
 /**
 Join tPiano, tDrums, tBass or tBand (`--sync`). Rejects if it can't link.
 */
-export const joinOthers = async (tempo: number): Promise<SynthLink> =>
+export const joinOthers = async (tempo: number): Promise<SyncPort> =>
   joinSync({ app: SYNC_APP, tempo, beatsPerBar: 4 })
 
 /**
@@ -37,13 +37,8 @@ export const streamClock = (
   frameHeardAt: (time) => (time - heardShift(link, stream)) * sampleRate,
 })
 
-/**
-A link to the other apps, with the clock the beat is on.
-*/
-export type SynthLink = BeatLink & { readonly now: number }
-
 export type SynthSyncOptions = {
-  link: SynthLink
+  link: SyncPort
   clock: FrameClock
   looper: Looper
   /**
@@ -69,7 +64,7 @@ the other. tSoundKit's `SyncFollower` takes the tempo and words the news
 and the status; `LoopSync` lines the loop up with the bars.
 */
 export class SynthSync {
-  readonly link: SynthLink
+  readonly link: SyncPort
   private readonly follower: SyncFollower
   private readonly loopSync: LoopSync
 
@@ -99,7 +94,12 @@ export class SynthSync {
       resolve,
       changed,
     })
-    this.loopSync = new LoopSync({ link, clock, looper })
+    this.loopSync = new LoopSync({
+      link,
+      clock,
+      looper,
+      follower: this.follower,
+    })
   }
 
   /**

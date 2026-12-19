@@ -337,8 +337,8 @@ export class SynthMachine {
   /**
   Say what's wrong until Esc, or until `resolve(id)`.
   */
-  problem(message: string, id?: string): void {
-    this.messages.problem(message, { id })
+  problem(message: string, id?: string, short?: string): void {
+    this.messages.problem(message, { id, short })
   }
 
   // Playing
