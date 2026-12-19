@@ -3,7 +3,6 @@ import React, {
   useEffect,
   useMemo,
   useReducer,
-  useState,
   useSyncExternalStore,
 } from 'react'
 import {
@@ -16,15 +15,14 @@ import {
   type HubState,
   type SoundState,
 } from '@gfargo/tsoundkit/header'
+import { syncNote, useHelp } from '@gfargo/tsoundkit/app-help'
 import {
   Box,
   HeaderLine,
   helpFooterText,
-  helpOwnsKey,
-  helpPageStep,
+  HelpScreen,
   MessageLine,
   Text,
-  turnHelpPage,
   useFxState,
   useMessages,
 } from '@gfargo/tsoundkit/ink'
@@ -39,7 +37,7 @@ import type { SynthMachine } from '../machine.js'
 import { arpText } from '../panel.js'
 import { KEYS } from '../keys.js'
 import { Controls } from './controls.js'
-import Help, { helpLayout } from './help.js'
+import { HELP, helpNotesText, helpSections } from './help.js'
 import Keyboard, { KEYBOARD_WIDTH } from './keyboard.js'
 import Panel from './panel.js'
 import { COLORS, TOKENS } from './theme.js'
@@ -166,7 +164,6 @@ export default function App({
     controls.getState
   )
   const { columns, rows } = useWindowSize()
-  const [helpPage, setHelpPage] = useState(0)
 
   useEffect(
     () => () => {
@@ -191,24 +188,27 @@ export default function App({
   const tooSmall = isTooSmall({ columns: width, rows: height }, MINIMUM)
   const inner = width - 2
   const sync = syncText?.(Math.max(12, inner / 3))
-  const helpProps = {
+  // The sections and notes name the keys the keys setting has put there,
+  // which are set before the app starts.
+  const sections = useMemo(() => helpSections(), [])
+  const notes = useMemo(() => helpNotesText(), [])
+  const syncLine = syncText?.(inner)
+  // While the help is open, ↑ ↓ Page Up and Page Down turn its pages.
+  const help = useHelp({
+    ...HELP,
+    open: showHelp && !tooSmall,
+    sections,
     width: inner,
     height: height - 3,
-    mode: keyRelease,
-    syncText: syncText?.(inner),
     problems: machine.messages.recall(),
-  }
-  const helpPages = helpLayout(helpProps).pages.length
+    notes,
+    sync: syncLine === undefined ? undefined : syncNote(syncLine),
+    keyRelease,
+    keys: KEYS,
+  })
 
   useInput((input, key) => {
-    // The help opens on its first page.
-    if (!showHelp && helpPage !== 0) {
-      setHelpPage(0)
-    }
-
-    // While the help is open, ↑ ↓ Page Up and Page Down turn its pages.
-    if (showHelp && !tooSmall && helpOwnsKey(key, helpPages)) {
-      setHelpPage((page) => turnHelpPage(page, helpPageStep(key), helpPages))
+    if (help.onKey(key)) {
       return
     }
 
@@ -250,7 +250,7 @@ export default function App({
       </Box>
       {showHelp ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
-          <Help {...helpProps} page={Math.min(helpPage, helpPages - 1)} />
+          <HelpScreen {...help.props} />
         </Box>
       ) : (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
@@ -281,7 +281,7 @@ export default function App({
       <Box flexDirection="column" flexShrink={0}>
         <MessageLine message={message} width={inner} />
         <Text dimColor wrap="truncate-end">
-          {footerText(showHelp, inner, helpPages)}
+          {footerText(showHelp, inner, help.pages)}
         </Text>
       </Box>
     </Box>

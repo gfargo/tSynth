@@ -2,16 +2,18 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
-import { render } from 'ink'
 import { Autosaver, saveProblems } from '@gfargo/tsoundkit/autosave'
 import type { SoundState } from '@gfargo/tsoundkit/header'
-import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
-import { runUntilExit } from '@gfargo/tsoundkit/terminal'
 import {
-  detectTheme,
-  setTheme,
-  type ThemeSetting,
-} from '@gfargo/tsoundkit/theme'
+  keyReleaseHelpText,
+  keysHelpText,
+  settingsHelpText,
+  soundHelpText,
+  syncHelpText,
+} from '@gfargo/tsoundkit/help-text'
+import { renderApp } from '@gfargo/tsoundkit/start'
+import { runUntilExit } from '@gfargo/tsoundkit/terminal'
+import { applyTheme } from '@gfargo/tsoundkit/theme'
 import {
   describeLoop,
   keepLoop,
@@ -72,7 +74,7 @@ import {
 } from './state.js'
 import { joinOthers, streamClock, SynthSync } from './sync.js'
 import App from './ui/app.js'
-import { helpSections, helpTextLine } from './ui/help.js'
+import { helpSections } from './ui/help.js'
 
 const loopFile = loopPath('tsynth')
 const stateFile = defaultStatePath()
@@ -121,49 +123,32 @@ const cli = readFlags(
     and opens, stopped, at the next start: Space plays it. tsynth export
     writes it out with the patch you're playing.
 
-  Sound
-    tSynth makes its own audio and streams it to a player on your PATH:
-    pacat or aplay on Linux, SoX (play) or ffplay anywhere. Install SoX
-    for the best sound: brew install sox, apt install sox, or
-    winget install sox.
+${soundHelpText('tSynth')}
 
-  Settings
-    Defaults for --output, --stream, --latency, --undo and --tempo, and
-    "theme" (auto, dark or light), can be kept in ${defaultSettingsPath()}
-    as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
-    where the export key and tsynth export (with no file named) save.
-    "playerBuffer" (1 to 4, default 1) makes the sound player's buffer
-    bigger for fewer dropouts. "keys" moves the shared keys, e.g.
-    {"keys": {"record": "r"}}; the keys listed below are the defaults.
-    Flags typed on the command line win.
+${settingsHelpText({
+  file: defaultSettingsPath(),
+  flags: ['output', 'stream', 'latency', 'undo', 'tempo'],
+  more: '"exportFolder" sets where the export key and tsynth export (with no file named) save.',
+})}
 
-  Playing together
-    Start tSynth, tPiano, tDrums, tBass or tBand with --sync in separate
-    terminals. The first one leads and the others follow its beat; the loop
-    starts on the next bar, the arpeggiator steps in time with the beat, and
-    a tempo change in any of them reaches all of them. Until the loop's first
-    bar, the top line counts down the beats to it.
+${syncHelpText('tSynth', {
+  starts:
+    'the loop starts on the next bar, the arpeggiator steps in time with the beat',
+  more: "Until the loop's first bar, the top line counts down the beats to it.",
+})}
 
-  Holding notes
-    A note sounds for as long as you hold its key in a terminal that reports
-    key releases (kitty keyboard protocol): kitty, Ghostty, WezTerm, iTerm2,
-    Alacritty, foot, Windows Terminal 1.25+ or VS Code. Elsewhere releases
-    are estimated. R holds the arpeggio after you let go; held while you
-    record over the loop, one pass goes in and the loop plays it.
+${keyReleaseHelpText(
+  'Holding notes',
+  'A note sounds for as long as you hold its key in',
+  'R holds the arpeggio after you let go; held while you record over the loop, one pass goes in and the loop plays it.'
+)}
 
   Colors
     tSynth asks the terminal for its background and draws in dark or light
     colors to suit; "theme": "dark" or "light" in the settings file picks
     one. Set NO_COLOR to draw without colors. Held keys and the picked
     setting then show in reverse video.
-${helpSections()
-  .map(
-    ([title, keys]) =>
-      `\n  Keys: ${title.toLowerCase()}\n${keys
-        .map(([key, what]) => helpTextLine(key, what))
-        .join('\n')}`
-  )
-  .join('\n')}
+${keysHelpText(helpSections())}
 `,
       {
         importMeta: import.meta,
@@ -371,7 +356,7 @@ if (loopLock.held) {
 
 const kept = cli.flags.fresh || !loopLock.held ? {} : readLoop(loopFile)
 if (kept.problem !== undefined) {
-  problems.push({ text: kept.problem, id: 'loop' })
+  problems.push({ text: kept.problem, id: 'loop', short: kept.short })
 }
 
 const engine = new SynthEngine(SAMPLE_RATE, state.patch, state.arp)
@@ -533,31 +518,16 @@ How the sound stands, for the header: it shows only a problem.
 const soundState = (): SoundState => output.sound
 
 // Light or dark: the theme setting, or else the terminal's background.
-setTheme(
-  await detectTheme({ setting: settings.theme as ThemeSetting | undefined })
-)
+await applyTheme(settings.theme)
 
-// Ink asks the terminal about key-release support as soon as it starts,
-// before its input hook switches the terminal to raw mode. Switching early
-// keeps the terminal's answer from being echoed onto the screen.
-if (process.stdin.isTTY) {
-  process.stdin.setRawMode(true)
-}
-
-const app = render(
+const app = renderApp(
   <App
     machine={machine}
     syncText={sync === undefined ? undefined : (room) => sync.status(room)}
     fx={output.fxSend}
     sound={soundState}
     onExport={onExport}
-  />,
-  {
-    alternateScreen: true,
-    exitOnCtrlC: false,
-    kittyKeyboard: KITTY_KEYBOARD,
-    incrementalRendering: true,
-  }
+  />
 )
 
 const shutDown = (): boolean => {

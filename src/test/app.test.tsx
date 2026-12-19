@@ -408,12 +408,20 @@ test('the screen counts down as the beats go by', async (t) => {
   const app = render(<App machine={machine} />)
   await delay(20)
   const header = () => strip(app.lastFrame()).split('\n', 1)[0] ?? ''
+  // The screen redraws on its own timer: look until it has.
+  const eventually = async (pattern: RegExp) => {
+    for (let tries = 0; tries < 100 && !pattern.test(header()); tries++) {
+      // eslint-disable-next-line no-await-in-loop
+      await delay(20)
+    }
+  }
+
   t.regex(header(), /▶ starts on the next bar, in 4 beats/v)
   output.advance(BEAT / RATE)
-  await delay(100)
+  await eventually(/in 3 beats/v)
   t.regex(header(), /▶ starts on the next bar, in 3 beats/v)
   output.advance((2 * BAR - machine.engine.frame) / RATE)
-  await delay(100)
+  await eventually(/▶ 1\.1 of 1 bar/v)
   t.regex(header(), /▶ 1\.1 of 1 bar/v)
   t.notRegex(header(), /starts/v)
   app.unmount()
