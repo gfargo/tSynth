@@ -1,9 +1,10 @@
 import test from 'ava'
-import { Looper, type BeatLink } from '@gfargo/tsoundkit/looper'
+import { Looper } from '@gfargo/tsoundkit/looper'
 import {
   appsNews,
   type SyncChange,
   type SyncGrid,
+  type SyncPort,
   type SyncRole,
 } from '@gfargo/tsoundkit/sync'
 import { SynthEngine } from '../engine.js'
@@ -15,7 +16,7 @@ import {
 } from '../sync.js'
 import { RATE } from './helpers.js'
 
-class FakeLink implements BeatLink {
+class FakeLink implements SyncPort {
   grid: SyncGrid = { tempo: 100, beatsPerBar: 4, anchor: 1000.5 }
   closed = false
   readonly now = 1000
@@ -150,6 +151,26 @@ test('a tempo out of reach is out of time, says so and clears', (t) => {
   })
   t.true(sync.inTime)
   t.is(resolved, 1)
+})
+
+test('the loop never follows the others past 240 BPM', (t) => {
+  const { looper, link, sync } = setup()
+  t.is(looper.tempo, 100)
+  link.tell({
+    reason: 'tempo',
+    app: 'tpiano',
+    grid: { ...link.grid, tempo: 300 },
+  })
+  // The follower owns the tempo: the loop is held at 240, never 300.
+  t.is(looper.tempo, 240)
+  t.false(sync.inTime)
+  link.tell({
+    reason: 'tempo',
+    app: 'tpiano',
+    grid: { ...link.grid, tempo: 200 },
+  })
+  t.is(looper.tempo, 200)
+  t.true(sync.inTime)
 })
 
 test('closing lets go of the link', (t) => {

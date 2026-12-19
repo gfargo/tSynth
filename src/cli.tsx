@@ -4,7 +4,6 @@ import path from 'node:path'
 import process from 'node:process'
 import { render } from 'ink'
 import { Autosaver, saveProblems } from '@gfargo/tsoundkit/autosave'
-import { FxSend } from '@gfargo/tsoundkit/fx-link'
 import type { SoundState } from '@gfargo/tsoundkit/header'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
 import { runUntilExit } from '@gfargo/tsoundkit/terminal'
@@ -40,8 +39,12 @@ import meow from 'meow'
 import React from 'react'
 import { actionKeyLabel, applyKeysSetting } from '@gfargo/tsoundkit/keymap'
 import { syncMessages } from '@gfargo/tsoundkit/sync'
-import { exportProgressText, exportWav } from '@gfargo/tsoundkit/wav-export'
-import { CHANNELS, SynthEngine } from './engine.js'
+import {
+  exportProgressText,
+  exportWav,
+  nothingSavedText,
+} from '@gfargo/tsoundkit/wav-export'
+import { SynthEngine } from './engine.js'
 import {
   EXPORT_RATE,
   exportFormat,
@@ -221,7 +224,7 @@ if (picked !== undefined) {
 /**
 What went wrong at start, shown until Esc and listed in the help.
 */
-const problems: Array<{ text: string; id: string }> = []
+const problems: Array<{ text: string; id: string; short?: string }> = []
 /**
 What to say at start, for a few seconds.
 */
@@ -257,6 +260,7 @@ const writeExport = async (
   await exportWav(file, renderLoop(loop, patch, { loops }), {
     sampleRate: EXPORT_RATE,
     seconds: exportSeconds(loop, loops),
+    replace,
     onProgress,
   })
 }
@@ -342,7 +346,7 @@ for (const text of [...settingsProblems, ...keyProblems]) {
 }
 
 if (loaded.problem !== undefined) {
-  problems.push({ text: loaded.problem, id: 'patches' })
+  problems.push({ text: loaded.problem, id: 'patches', short: loaded.short })
 }
 
 const options = startOptions(settings, {
@@ -371,18 +375,12 @@ if (kept.problem !== undefined) {
 }
 
 const engine = new SynthEngine(SAMPLE_RATE, state.patch, state.arp)
-// Plays the same sound; also sends a copy to tFx while it's running.
-const fxSend = cli.flags.fx
-  ? new FxSend(engine, {
-      app: 'tsynth',
-      sampleRate: SAMPLE_RATE,
-      channels: CHANNELS,
-    })
-  : undefined
 const [{ output, problems: soundProblems }, link] = await Promise.all([
-  openOutput(fxSend ?? engine, {
+  // Plays the same sound; also sends a copy to tFx while it's running.
+  openOutput(engine, {
+    fx: cli.flags.fx && { app: 'tsynth' },
     prefer: options.output,
-    streamCommand: options.stream,
+    stream: options.stream,
     latency: options.latency,
     playerBuffer: options.playerBuffer,
   }),
@@ -401,10 +399,6 @@ if (output.kind !== 'stream' && soundProblems.length > 0) {
 }
 
 engine.heardFrame = () => output.heardFrame()
-if (fxSend) {
-  fxSend.heardFrame = () => output.heardFrame()
-}
-
 let latestState = state
 const saveProblem = (error: Error) =>
   `Couldn't save patches to ${stateFile}: ${error.message}`
@@ -488,8 +482,8 @@ showProblem = (message, id) => {
   machine.problem(message, id)
 }
 
-for (const { text, id } of problems) {
-  machine.problem(text, id)
+for (const { text, id, short } of problems) {
+  machine.problem(text, id, short)
 }
 
 for (const text of notices) {
@@ -519,24 +513,24 @@ const onExport = async (): Promise<string> => {
   })
   const { patch } = machine
   const name = path.basename(target.file('.wav'))
-  await writeExport(target.file('.wav'), loop, patch, {
-    onProgress(fraction) {
-      machine.say(exportProgressText(name, fraction))
-    },
-  })
-  await writeExport(target.file('.mid'), loop, patch)
+  try {
+    await writeExport(target.file('.wav'), loop, patch, {
+      onProgress(fraction) {
+        machine.say(exportProgressText(name, fraction))
+      },
+    })
+    await writeExport(target.file('.mid'), loop, patch)
+  } catch (error) {
+    return nothingSavedText(error, { file: target.file('.wav') })
+  }
+
   return savedText(target)
 }
 
 /**
 How the sound stands, for the header: it shows only a problem.
 */
-const soundState = (): SoundState =>
-  output.noPlayer
-    ? { noPlayer: true }
-    : output.name === 'off'
-      ? { off: true }
-      : { player: output.name }
+const soundState = (): SoundState => output.sound
 
 // Light or dark: the theme setting, or else the terminal's background.
 setTheme(
@@ -554,7 +548,7 @@ const app = render(
   <App
     machine={machine}
     syncText={sync === undefined ? undefined : (room) => sync.status(room)}
-    fx={fxSend}
+    fx={output.fxSend}
     sound={soundState}
     onExport={onExport}
   />,
@@ -571,7 +565,6 @@ const shutDown = (): boolean => {
   loopKeeper?.close()
   machine.dispose()
   output.close()
-  fxSend?.close()
   saver.close()
   const { problem } = saver
   if (problem === undefined) {

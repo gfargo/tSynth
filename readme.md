@@ -181,7 +181,7 @@ tsynth export loop.mid             # a MIDI track for your DAW
 tsynth export                     # a new .wav in your exportFolder
 ```
 
-The WAV keeps the patch's release ringing out after the last note. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. With no file name, `tsynth export` writes a new `tsynth-loop-<time>.wav` in the `exportFolder` setting's folder (made if it isn't there), or in the folder you're in if it isn't set. A path you type wins, and a relative one starts from the folder you're in. `9` inside tSynth writes both files to the same place, with a new name each time. The WAV is rendered and written in slices, so the screen keeps drawing and the sound keeps playing, and the message line shows how far it has got, such as `Writing tsynth-loop-20261219-101500.wav… 40%`. A WAV file can be at most 20 minutes long (counting the loops, not the tail), and a longer one is turned down before any work is done. A file is written whole or not at all.
+The WAV keeps the patch's release ringing out after the last note. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. With no file name, `tsynth export` writes a new `tsynth-loop-<time>.wav` in the `exportFolder` setting's folder (made if it isn't there), or in the folder you're in if it isn't set. A path you type wins, and a relative one starts from the folder you're in. `9` inside tSynth writes both files to the same place, with a new name each time; if a file of that name is there anyway, nothing is written and the message says `… is there already; nothing was saved`. The WAV is rendered and written in slices, so the screen keeps drawing and the sound keeps playing, and the message line shows how far it has got, such as `Writing tsynth-loop-20261219-101500.wav… 40%`. A WAV file can be at most 20 minutes long (counting the loops, not the tail), and a longer one is turned down before any work is done. A file is written whole or not at all.
 
 ### Playing with tDrums, tPiano, tBass and tBand
 
@@ -218,7 +218,7 @@ tSynth mixes its own audio and streams it to one long-running player, so every n
 - `pacat` (PulseAudio and PipeWire) or `aplay` (ALSA) on Linux
 - `play` from SoX, or `ffplay`, anywhere
 
-With none of them, tSynth still runs and keeps time, and says so when it starts.
+With none of them, tSynth still runs and keeps time. The header says `sound: no player` and a line at the start tells you what to install, such as `Install SoX (brew install sox) or FFmpeg to hear tSynth.` With `--output none` the header says `sound: off`, and if the player stops working and none other takes over, `sound: failed`.
 
 To use another player, pass a command that reads raw 16-bit little-endian audio from stdin:
 

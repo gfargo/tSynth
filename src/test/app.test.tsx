@@ -141,6 +141,34 @@ test('the header shows only what is unusual', (t) => {
   ])
   t.true(texts({ sound: { noPlayer: true } }).includes('sound: no player'))
   t.true(texts({ sound: { off: true } }).includes('sound: off'))
+  t.true(texts({ sound: { failed: true } }).includes('sound: failed'))
+  machine.dispose()
+})
+
+test('a player that stopped working shows as a problem, down to the narrowest header', (t) => {
+  const { machine } = makeMachine()
+  const parts = headerParts(machine, {
+    sync: 'sync: following tpiano',
+    sound: { failed: true },
+  })
+  const failed = parts.find((part) => part.text === 'sound: failed')
+  t.true(failed?.problem)
+  for (const width of [38, 60]) {
+    t.true(
+      fitParts(parts, width).some((part) => part.problem === true),
+      String(width)
+    )
+  }
+
+  machine.dispose()
+})
+
+test('the sync part says "following" when the header has room for it', (t) => {
+  const { machine } = makeMachine()
+  const parts = headerParts(machine, { sync: 'sync: following tpiano' })
+  t.true(
+    fitParts(parts, 200).some((part) => part.text === 'sync: following tpiano')
+  )
   machine.dispose()
 })
 
