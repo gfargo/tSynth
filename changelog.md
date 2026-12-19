@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/gfargo/tSynth/compare/v0.7.1...v0.8.0) (2026-12-19)
+
+
+### 🌟 New Features
+
+* key rebinding, playerBuffer and shared flags (tSoundKit 0.24) ([#29](https://github.com/gfargo/tSynth/issues/29)) ([1cacef5](https://github.com/gfargo/tSynth/commit/1cacef5c9c2a6aaacfe48a7804ea85d7fedd26c3))
+
 ## [0.7.1](https://github.com/gfargo/tSynth/compare/v0.7.0...v0.7.1) (2026-12-18)
 
 
