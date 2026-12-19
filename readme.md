@@ -192,7 +192,7 @@ tdrums --sync   # in one terminal
 tsynth --sync   # in another
 ```
 
-The first app you start leads and the others follow its tempo. The loop starts on the next bar of the shared beat, the arpeggiator steps in time with that beat, and a tempo change in any app reaches all of them. Until the loop's first bar, the top line counts down the beats to it, such as `▶ starts on the next bar, in 3 beats`. The same line says how the link stands, such as `Sync: following tdrums`. The apps link on the same computer, for the same user.
+The first app you start leads and the others follow its tempo. The loop starts on the next bar of the shared beat, the arpeggiator steps in time with that beat, and a tempo change in any app reaches all of them. Until the loop's first bar, the top line counts down the beats to it, such as `▶ starts on the next bar, in 3 beats`. The same line says how the link stands, such as `sync: following tdrums` (shorter as the window narrows: `sync: following`, `sync: follow`), or `sync: leading, no other apps yet` while tSynth is on its own. When the others play at a tempo tSynth can't (it goes from 40 to 240 BPM), the line says `sync: out of time` and a message names the tempos. The apps link on the same computer, for the same user.
 
 ### Playing through tFx
 

@@ -9,7 +9,7 @@ import {
 import {
   heardShift,
   joinSync,
-  syncStatus,
+  SyncFollower,
   type HeardClock,
 } from '@gfargo/tsoundkit/sync'
 
@@ -21,9 +21,7 @@ export const SYNC_APP = 'tsynth'
 /**
 Join tPiano, tDrums, tBass or tBand (`--sync`). Rejects if it can't link.
 */
-export const joinOthers = async (
-  tempo: number
-): Promise<BeatLink & { readonly now: number }> =>
+export const joinOthers = async (tempo: number): Promise<SynthLink> =>
   joinSync({ app: SYNC_APP, tempo, beatsPerBar: 4 })
 
 /**
@@ -39,14 +37,25 @@ export const streamClock = (
   frameHeardAt: (time) => (time - heardShift(link, stream)) * sampleRate,
 })
 
+/**
+A link to the other apps, with the clock the beat is on.
+*/
+export type SynthLink = BeatLink & { readonly now: number }
+
 export type SynthSyncOptions = {
-  link: BeatLink
+  link: SynthLink
   clock: FrameClock
   looper: Looper
   /**
   Something worth a line on screen: a tempo change, an app joining.
   */
   say: (message: string) => void
+  /**
+  The others' tempo is out of reach: shown until `resolve`. `say` when not
+  given.
+  */
+  problem?: (message: string) => void
+  resolve?: () => void
   /**
   The status changed: redraw.
   */
@@ -56,103 +65,59 @@ export type SynthSyncOptions = {
 /**
 Keeps tSynth's loop and arpeggiator on the other apps' beat (`--sync`):
 the loop starts on their bars, and a tempo change on either side reaches
-the other.
+the other. tSoundKit's `SyncFollower` takes the tempo and words the news
+and the status; `LoopSync` lines the loop up with the bars.
 */
 export class SynthSync {
-  readonly link: BeatLink
+  readonly link: SynthLink
+  private readonly follower: SyncFollower
   private readonly loopSync: LoopSync
-  private readonly stopListening: () => void
-  private apps: string[]
 
-  constructor({ link, clock, looper, say, changed }: SynthSyncOptions) {
+  constructor({
+    link,
+    clock,
+    looper,
+    say,
+    problem,
+    resolve,
+    changed,
+  }: SynthSyncOptions) {
     this.link = link
-    this.apps = [...link.apps]
-    this.loopSync = new LoopSync({
-      link,
-      clock,
-      looper,
-      onTempo(tempo, app) {
-        if (app !== undefined) {
-          say(`${app} set the tempo to ${Math.round(tempo)}`)
-        }
+    // First, so the tempo it takes is the one `LoopSync` finds.
+    this.follower = new SyncFollower(link, {
+      self: SYNC_APP,
+      name: 'tSynth',
+      appTempo() {
+        return looper.tempo
       },
+      setTempo(tempo) {
+        looper.followTempo(tempo)
+      },
+      range: { min: MIN_TEMPO, max: MAX_TEMPO },
+      say,
+      problem,
+      resolve,
+      changed,
     })
-    this.stopListening = link.onChange(({ reason }) => {
-      if (reason === 'leader' && link.role === 'leader') {
-        say('The leader quit, so tSynth leads now')
-      } else if (reason === 'apps') {
-        const news = appsNews(others(this.apps), others(link.apps))
-        if (news !== undefined) {
-          say(news)
-        }
-      }
-
-      this.apps = [...link.apps]
-      changed()
-    })
+    this.loopSync = new LoopSync({ link, clock, looper })
   }
 
   /**
   Whether tSynth can play at the others' tempo.
   */
   get inTime(): boolean {
-    const { tempo } = this.link.grid
-    return tempo >= MIN_TEMPO && tempo <= MAX_TEMPO
+    return this.follower.inTime
   }
 
   /**
   How tSynth is linked, in the most words that fit in `room` columns.
   */
   status(room: number): string {
-    const { role, apps } = this.link
-    return syncStatus({ role, apps: [...apps] }, { inTime: this.inTime, room })
+    return this.follower.status(room)
   }
 
   close(): void {
-    this.stopListening()
     this.loopSync.dispose()
-    this.link.close()
+    this.follower.close()
   }
-}
-
-/**
-The other apps: every one linked but this one, in order.
-*/
-const others = (apps: readonly string[]): string[] => {
-  const rest = [...apps]
-  const self = rest.indexOf(SYNC_APP)
-  if (self !== -1) {
-    rest.splice(self, 1)
-  }
-
-  return rest
-}
-
-/**
-Who joined or left, from the lists before and after.
-*/
-export const appsNews = (
-  before: readonly string[],
-  after: readonly string[]
-): string | undefined => {
-  const left = [...before]
-  const joined: string[] = []
-  for (const app of after) {
-    const index = left.indexOf(app)
-    if (index === -1) {
-      joined.push(app)
-    } else {
-      left.splice(index, 1)
-    }
-  }
-
-  if (joined.length > 0) {
-    return `${joined.join(', ')} joined in time`
-  }
-
-  if (left.length > 0) {
-    return `${left.join(', ')} left`
-  }
-
-  return undefined
 }

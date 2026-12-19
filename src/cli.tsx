@@ -39,6 +39,7 @@ import { checkTerminal, readFlags } from '@gfargo/tsoundkit/cli'
 import meow from 'meow'
 import React from 'react'
 import { actionKeyLabel, applyKeysSetting } from '@gfargo/tsoundkit/keymap'
+import { syncMessages } from '@gfargo/tsoundkit/sync'
 import { exportProgressText, exportWav } from '@gfargo/tsoundkit/wav-export'
 import { CHANNELS, SynthEngine } from './engine.js'
 import {
@@ -388,7 +389,7 @@ const [{ output, problems: soundProblems }, link] = await Promise.all([
   cli.flags.sync
     ? joinOthers(options.tempo ?? kept.loop?.tempo ?? 120).catch(() => {
         problems.push({
-          text: "Sync: couldn't reach the other apps, so tSynth plays on its own",
+          text: syncMessages.unreachable('tSynth'),
           id: 'sync',
         })
         return undefined
@@ -461,6 +462,12 @@ const sync =
         looper: machine.looper,
         say(message) {
           machine.say(message)
+        },
+        problem(message) {
+          machine.problem(message, 'sync tempo')
+        },
+        resolve() {
+          machine.messages.resolve('sync tempo')
         },
         changed() {
           machine.changed()
