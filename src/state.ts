@@ -1,5 +1,5 @@
-import fs from 'node:fs'
 import path from 'node:path'
+import { loadSavedFile, type LoadedFile } from '@gfargo/tsoundkit/autosave'
 import {
   DEFAULT_ARP,
   parseArpSettings,
@@ -141,65 +141,21 @@ export const parseState = (text: string): SynthState => {
   return state
 }
 
-export type LoadedState = {
-  state: SynthState
-  /**
-  No file yet: nothing to compare saves against.
-  */
-  isNew: boolean
-  /**
-  The file couldn't be read or copied aside, so it mustn't be saved over.
-  */
-  keepFile?: boolean
-  problem?: string
-}
+export type LoadedState = LoadedFile<SynthState> & { state: SynthState }
 
 /**
-Read the saved patches. A file that can't be read starts fresh; one that
-isn't a patch file is copied aside first, so saving never loses it.
+Read the saved patches. A file that can't be read starts fresh and is never
+saved over; one that isn't a patch file is copied aside first.
 */
 export const loadState = (file: string): LoadedState => {
-  let text: string
-  try {
-    text = fs.readFileSync(file, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return { state: defaultState(), isNew: true }
-    }
-
-    return {
-      state: defaultState(),
-      isNew: true,
-      keepFile: true,
-      problem: `Couldn't read ${file}: ${(error as Error).message}`,
-    }
-  }
-
-  try {
-    return {
-      state: parseState(text.replace(/^\u{FEFF}/v, '')),
-      isNew: false,
-    }
-  } catch (error) {
-    const reason = (error as Error).message
-    const backup = `${file}.bak`
-    try {
-      fs.copyFileSync(file, backup)
-    } catch (copyError) {
-      return {
-        state: defaultState(),
-        isNew: true,
-        keepFile: true,
-        problem: `Couldn't read the patches in ${file} (${reason}) or copy it aside (${(copyError as Error).message}), so tSynth started fresh and won't save over it.`,
-      }
-    }
-
-    return {
-      state: defaultState(),
-      isNew: true,
-      problem: `Couldn't read the patches in ${file} (${reason}), so tSynth started fresh. The old file is kept as ${path.basename(backup)}.`,
-    }
-  }
+  const loaded = loadSavedFile(file, {
+    parse: parseState,
+    fresh: defaultState,
+    serialize: serializeState,
+    what: 'patches',
+    app: 'tSynth',
+  })
+  return { ...loaded, state: loaded.value }
 }
 
 /**

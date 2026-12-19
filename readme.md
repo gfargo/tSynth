@@ -131,7 +131,7 @@ Press `?` at any time for the full list of keys. tSynth needs at least 40×18; a
 --force          With export: replace the file if it already exists
 ```
 
-Your patches and the arpeggiator are saved to `patches.json`, and your loop to `loop.json`, in your config folder (`~/.config/tsynth` on Linux, `~/Library/Application Support/tsynth` on macOS, `%APPDATA%\tsynth` on Windows) whenever you change them.
+Your patches and the arpeggiator are saved to `patches.json`, and your loop to `loop.json`, in your config folder (`~/.config/tsynth` on Linux, `~/Library/Application Support/tsynth` on macOS, `%APPDATA%\tsynth` on Windows) whenever you change them. If one of these files can't be read, tSynth starts fresh, says so, and keeps the old file as a copy such as `patches.broken-20261219-101500.json` next to it (it never saves over a file it couldn't read or copy aside). A save that fails shows on screen until a later save works.
 
 ### Settings
 
@@ -146,17 +146,17 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 }
 ```
 
-| Key            | Same as     | Value                                                                                                                                              |
-| -------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `output`       | `--output`  | A player name, or `none`                                                                                                                           |
-| `stream`       | `--stream`  | A command that plays raw audio from stdin                                                                                                          |
-| `latency`      | `--latency` | Output latency in seconds                                                                                                                          |
-| `playerBuffer` |             | Makes the sound player's buffer 1 to 4 times bigger (default 1): more delay, fewer dropouts on a slow or busy machine. ffplay has no buffer to set |
-| `keys`         |             | Moves shared keys, see below                                                                                                                       |
-| `undo`         | `--undo`    | Notes `Backspace` can take back, 0 to 1000                                                                                                         |
-| `tempo`        | `--tempo`   | Tempo in BPM, 40 to 240                                                                                                                            |
-| `exportFolder` |             | Where the export key and `tsynth export` with no file name save (the folder you started in unless set; made if it isn't there)                     |
-| `theme`        |             | `auto` (the default: from the terminal's background), `dark` or `light`                                                                            |
+| Key            | Same as     | Value                                                                                                                                                                                                               |
+| -------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `output`       | `--output`  | A player name, or `none`                                                                                                                                                                                            |
+| `stream`       | `--stream`  | A command that plays raw audio from stdin                                                                                                                                                                           |
+| `latency`      | `--latency` | Output latency in seconds                                                                                                                                                                                           |
+| `playerBuffer` |             | Makes the sound player's buffer 1 to 4 times bigger (default 1): more delay, fewer dropouts on a slow or busy machine. ffplay has no buffer to set                                                                  |
+| `keys`         |             | Moves shared keys, see below                                                                                                                                                                                        |
+| `undo`         | `--undo`    | Notes `Backspace` can take back, 0 to 1000                                                                                                                                                                          |
+| `tempo`        | `--tempo`   | Tempo in BPM, 40 to 240                                                                                                                                                                                             |
+| `exportFolder` |             | Where the export key and `tsynth export` with no file name save (the folder you started in unless set; made if it isn't there). `~` is your home folder, and a relative path starts from the settings file's folder |
+| `theme`        |             | `auto` (the default: from the terminal's background), `dark` or `light`                                                                                                                                             |
 
 Every key is optional, and a flag typed on the command line wins over the file. tSynth only streams, so a `player` in the file has no effect and is named as a problem at the start.
 
@@ -168,7 +168,7 @@ Every key is optional, and a flag typed on the command line wins over the file. 
 { "keys": { "record": "r", "playStop": ["Space", "p"], "help": "h" } }
 ```
 
-The actions are `record`, `playStop`, `takeBackNote`, `takeBackLayer`, `bringBack`, `clear`, `tempoDown`, `tempoUp`, `tapTempo`, `click`, `quantize`, `snapLoop`, `exportMidi`, `help` and `silence`. A key is `Enter`, `Space`, `Esc`, `Tab`, `Backspace`, `Delete`, an arrow, or a letter, digit or symbol, with `Ctrl+`, `Alt+` or `Shift+` in front.
+The actions are `record`, `playStop`, `takeBackNote`, `takeBackLayer`, `bringBack`, `clear`, `tempoDown`, `tempoUp`, `tapTempo`, `click`, `quantize`, `snapLoop`, `exportMidi`, `help` and `silence`. A key is `Enter`, `Space`, `Esc`, `Tab`, `Backspace`, `Delete`, an arrow, or a letter, digit or symbol, with `Ctrl+`, `Alt+` or `Shift+` in front. `tempoUp` and `tempoDown` can't be on a key that needs Shift, because Shift makes them step by 5. Where a terminal sends Alt with every key, a key still works as it does without Alt.
 
 What can't be bound: `quit` and `suspend` stay on Ctrl+C and Ctrl+Z, and no other action can take those. F1 to F12, Home, End, Insert, PgUp and PgDn can't be used. `sampleSets` isn't an action in tSynth, as it plays its own patches. A key that tSynth already uses (the note keys, `Z X [ ]`, `C`, `Q`, `R`, `V`, `M`, `1`-`4`, `Tab` and the arrows) or another action has is turned down: the action keeps its key, and the problem is shown at the start. The footer and the help show the keys you chose.
 
@@ -181,7 +181,7 @@ tsynth export loop.mid             # a MIDI track for your DAW
 tsynth export                     # a new .wav in your exportFolder
 ```
 
-The WAV keeps the patch's release ringing out after the last note. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. With no file name, `tsynth export` writes a new `tsynth-loop-<time>.wav` in the `exportFolder` setting's folder (made if it isn't there), or in the folder you're in if it isn't set. A path you type wins, and a relative one starts from the folder you're in. `9` inside tSynth writes both files to the same place, with a new name each time.
+The WAV keeps the patch's release ringing out after the last note. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. With no file name, `tsynth export` writes a new `tsynth-loop-<time>.wav` in the `exportFolder` setting's folder (made if it isn't there), or in the folder you're in if it isn't set. A path you type wins, and a relative one starts from the folder you're in. `9` inside tSynth writes both files to the same place, with a new name each time. The WAV is rendered and written in slices, so the screen keeps drawing and the sound keeps playing, and the message line shows how far it has got, such as `Writing tsynth-loop-20261219-101500.wav… 40%`. A WAV file can be at most 20 minutes long (counting the loops, not the tail), and a longer one is turned down before any work is done. A file is written whole or not at all.
 
 ### Playing with tDrums, tPiano, tBass and tBand
 
@@ -192,7 +192,7 @@ tdrums --sync   # in one terminal
 tsynth --sync   # in another
 ```
 
-The first app you start leads and the others follow its tempo. The loop starts on the next bar of the shared beat, the arpeggiator steps in time with that beat, and a tempo change in any app reaches all of them. Until the loop's first bar, the top line counts down the beats to it, such as `▶ starts on the next bar, in 3 beats`. The same line says how the link stands, such as `Sync: following tdrums`. The apps link on the same computer, for the same user.
+The first app you start leads and the others follow its tempo. The loop starts on the next bar of the shared beat, the arpeggiator steps in time with that beat, and a tempo change in any app reaches all of them. Until the loop's first bar, the top line counts down the beats to it, such as `▶ starts on the next bar, in 3 beats`. The same line says how the link stands, such as `sync: following tdrums` (shorter as the window narrows: `sync: following`, `sync: follow`), or `sync: leading, no other apps yet` while tSynth is on its own. When the others play at a tempo tSynth can't (it goes from 40 to 240 BPM), the line says `sync: out of time` and a message names the tempos. The apps link on the same computer, for the same user.
 
 ### Playing through tFx
 

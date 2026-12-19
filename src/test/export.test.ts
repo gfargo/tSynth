@@ -1,12 +1,14 @@
 import test from 'ava'
+import { encodeWav } from '@gfargo/tsoundkit/wav'
+import { finishSlices } from '@gfargo/tsoundkit/wav-export'
 import type { KeptLoop } from '@gfargo/tsoundkit/loop-file'
 import { PATCHES } from '@gfargo/tsoundkit/patches'
 import {
   exportFormat,
-  freeExportBase,
   loopSeconds,
   loopToMidi,
   loopToWav,
+  renderLoop,
   MAX_TAIL_SECONDS,
   wavProblem,
 } from '../export.js'
@@ -72,14 +74,51 @@ test('the file name says the format', (t) => {
   t.is(exportFormat('loop.mp3'), undefined)
 })
 
-test('an export never writes over an earlier one', (t) => {
-  const taken = new Set(['loop.wav', 'loop-2.mid'])
-  t.is(
-    freeExportBase('loop', ['wav', 'mid'], (file) => taken.has(file)),
-    'loop-3'
+test('the WAV export gives way to the event loop between slices', async (t) => {
+  const sampleRate = 22_050
+  // A timer that is due while the export runs only fires if the export lets
+  // the event loop turn, as the screen drawing and the sound need.
+  let turns = 0
+  const timer = setInterval(() => {
+    turns++
+  }, 0)
+  let pauses = 0
+  const fractions: number[] = []
+  try {
+    const wav = await loopToWav(LOOP, PATCHES[0]!, {
+      sampleRate,
+      loops: 8,
+      async pause() {
+        pauses++
+        await new Promise((resolve) => {
+          setTimeout(resolve, 1)
+        })
+      },
+      onProgress(fraction) {
+        fractions.push(fraction)
+      },
+    })
+    t.true(wav.length > 44)
+  } finally {
+    clearInterval(timer)
+  }
+
+  t.true(pauses > 5, `paused ${pauses} times`)
+  t.true(turns > 5, `the event loop turned ${turns} times`)
+  t.is(fractions.at(-1), 1)
+  t.deepEqual(
+    fractions,
+    fractions.toSorted((a, b) => a - b)
   )
-  t.is(
-    freeExportBase('new', ['wav'], () => false),
-    'new'
+})
+
+test('sliced and whole WAVs are the same file', async (t) => {
+  const sampleRate = 8000
+  const sliced = await loopToWav(LOOP, PATCHES[0]!, { sampleRate })
+  const whole = encodeWav(
+    finishSlices(renderLoop(LOOP, PATCHES[0]!, { sampleRate })),
+    sampleRate,
+    2
   )
+  t.deepEqual(sliced, whole)
 })

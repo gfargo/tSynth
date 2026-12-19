@@ -111,3 +111,7 @@ test('* snaps the loop and 8 picks the grid, and the help says which', (t) => {
   t.is(loop.get('grid for new notes'), '8')
   t.is(loop.get('snap the loop to the grid'), '*')
 })
+
+test('Alt with a shared key does what the key does, for Mac terminals that send Alt with every key', (t) => {
+  t.is(sharedAction({ ...press('', 'space'), meta: true }), 'playStop')
+})

@@ -59,8 +59,8 @@ test('a file that is not a patch file is copied aside first', (t) => {
   fs.writeFileSync(file, 'not json')
   const loaded = loadState(file)
   t.true(loaded.isNew)
-  t.regex(loaded.problem ?? '', /patches\.json\.bak/v)
-  t.is(fs.readFileSync(`${file}.bak`, 'utf8'), 'not json')
+  t.regex(loaded.problem ?? '', /patches\.broken-\d{8}-\d{6}\.json/v)
+  t.is(fs.readFileSync(loaded.backup!, 'utf8'), 'not json')
 })
 
 test('a saved file loads', (t) => {

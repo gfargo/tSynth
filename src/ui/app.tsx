@@ -226,6 +226,7 @@ export default function App({
         rows={height}
         minimum={MINIMUM}
         keepsGoing={keepsGoing}
+        keys={KEYS}
       />
     )
   }

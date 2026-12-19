@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { render } from 'ink'
-import { Autosaver } from '@gfargo/tsoundkit/autosave'
+import { Autosaver, saveProblems } from '@gfargo/tsoundkit/autosave'
 import { FxSend } from '@gfargo/tsoundkit/fx-link'
 import type { SoundState } from '@gfargo/tsoundkit/header'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
@@ -21,7 +21,12 @@ import {
   readLoop,
   type KeptLoop,
 } from '@gfargo/tsoundkit/loop-file'
-import { fileStamp } from '@gfargo/tsoundkit/midi'
+import {
+  exportTarget,
+  newExport,
+  savedText,
+  type ExportTarget,
+} from '@gfargo/tsoundkit/export-file'
 import { PATCHES, type Patch } from '@gfargo/tsoundkit/patches'
 import { commandProblem } from '@gfargo/tsoundkit/players'
 import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
@@ -34,13 +39,16 @@ import { checkTerminal, readFlags } from '@gfargo/tsoundkit/cli'
 import meow from 'meow'
 import React from 'react'
 import { actionKeyLabel, applyKeysSetting } from '@gfargo/tsoundkit/keymap'
+import { syncMessages } from '@gfargo/tsoundkit/sync'
+import { exportProgressText, exportWav } from '@gfargo/tsoundkit/wav-export'
 import { CHANNELS, SynthEngine } from './engine.js'
 import {
+  EXPORT_RATE,
   exportFormat,
-  freeExportBase,
+  exportSeconds,
   loopToMidi,
-  loopToWav,
   MAX_LOOPS,
+  renderLoop,
   wavProblem,
 } from './export.js'
 import { FLAGS, LAUNCH } from './flags.js'
@@ -221,19 +229,36 @@ const notices: string[] = []
 
 /**
 Write the loop to `file`, `loops` times through, as WAV with `patch` or as
-MIDI. `replace` false refuses to write over a file that's there.
+MIDI. `replace` false refuses to write over a file that's there. A WAV is
+rendered and written in slices, so the app keeps drawing and playing, and
+`onProgress` hears how far it has got.
 */
 const writeExport = async (
   file: string,
   loop: KeptLoop,
   patch: Patch,
-  { replace = false, loops = 1 }: { replace?: boolean; loops?: number } = {}
+  {
+    replace = false,
+    loops = 1,
+    onProgress,
+  }: {
+    replace?: boolean
+    loops?: number
+    onProgress?: (fraction: number) => void
+  } = {}
 ): Promise<void> => {
-  const data =
-    exportFormat(file) === 'mid'
-      ? loopToMidi(loop, { loops })
-      : await loopToWav(loop, patch, { loops })
-  await fs.promises.writeFile(file, data, { flag: replace ? 'w' : 'wx' })
+  if (exportFormat(file) === 'mid') {
+    await fs.promises.writeFile(file, loopToMidi(loop, { loops }), {
+      flag: replace ? 'w' : 'wx',
+    })
+    return
+  }
+
+  await exportWav(file, renderLoop(loop, patch, { loops }), {
+    sampleRate: EXPORT_RATE,
+    seconds: exportSeconds(loop, loops),
+    onProgress,
+  })
 }
 
 if (cli.input[0] === 'export') {
@@ -253,14 +278,17 @@ if (cli.input[0] === 'export') {
   }
 
   const kept = loop!
-  const named = cli.input[1]
-  const file =
-    named === undefined
-      ? path.resolve(
-          exportSettings.exportFolder ?? process.cwd(),
-          `tsynth-loop-${fileStamp()}.wav`
-        )
-      : path.resolve(named)
+  const target = exportTarget({
+    named: cli.input[1],
+    force: cli.flags.force,
+    folder: exportSettings.exportFolder,
+    name: 'tsynth-loop',
+  })
+  if ('problem' in target) {
+    fail(target.problem)
+  }
+
+  const { file, named, replace } = target as ExportTarget
   const format = exportFormat(file)
   if (format === undefined) {
     fail(
@@ -274,18 +302,14 @@ if (cli.input[0] === 'export') {
     fail(tooLong)
   }
 
-  if (!cli.flags.force && fs.existsSync(file)) {
-    fail(`${file} already exists. Add --force to replace it.`)
-  }
-
   try {
-    if (named === undefined) {
+    if (!named) {
       // The exportFolder setting may name a folder that isn't there yet.
       await fs.promises.mkdir(path.dirname(file), { recursive: true })
     }
 
     await writeExport(file, kept, state.patch, {
-      replace: cli.flags.force,
+      replace,
       loops: cli.flags.loops,
     })
   } catch (error) {
@@ -365,7 +389,7 @@ const [{ output, problems: soundProblems }, link] = await Promise.all([
   cli.flags.sync
     ? joinOthers(options.tempo ?? kept.loop?.tempo ?? 120).catch(() => {
         problems.push({
-          text: "Sync: couldn't reach the other apps, so tSynth plays on its own",
+          text: syncMessages.unreachable('tSynth'),
           id: 'sync',
         })
         return undefined
@@ -387,14 +411,12 @@ const saveProblem = (error: Error) =>
 // Replaced once the machine exists, to show the problem on screen.
 let showProblem = (_message: string, _id: string): void => undefined
 // Saves a moment after a change, and on quit. A file that couldn't be read
-// or copied aside is left alone.
+// or copied aside is left alone. A failed save shows until one works.
 const saver = new Autosaver({
   file: stateFile,
-  content: () => (loaded.keepFile ? undefined : serializeState(latestState)),
+  content: () => (loaded.keep ? undefined : serializeState(latestState)),
   saved: loaded.isNew ? undefined : serializeState(state),
-  onError(error) {
-    showProblem(saveProblem(error), 'save')
-  },
+  ...saveProblems(() => machine.messages, { text: saveProblem }),
 })
 
 const machine = new SynthMachine({
@@ -441,6 +463,12 @@ const sync =
         say(message) {
           machine.say(message)
         },
+        problem(message) {
+          machine.problem(message, 'sync tempo')
+        },
+        resolve() {
+          machine.messages.resolve('sync tempo')
+        },
         changed() {
           machine.changed()
         },
@@ -468,10 +496,6 @@ for (const text of notices) {
   machine.say(text)
 }
 
-// Where the export key saves: the exportFolder setting, or the folder
-// tSynth started in.
-const exportFolder = settings.exportFolder ?? process.cwd()
-
 /**
 The export key: the loop once through, as WAV with the patch playing now,
 and as MIDI.
@@ -487,18 +511,21 @@ const onExport = async (): Promise<string> => {
     return tooLong
   }
 
-  // Two presses in the same second get their own files.
-  const base = freeExportBase(
-    `tsynth-loop-${fileStamp()}`,
-    ['wav', 'mid'],
-    (file) => fs.existsSync(path.resolve(exportFolder, file))
-  )
-  // The exportFolder setting may name a folder that isn't there yet.
-  await fs.promises.mkdir(exportFolder, { recursive: true })
+  // The exportFolder setting, or the folder tSynth started in; two presses
+  // in the same second get their own files.
+  const target = await newExport({
+    folder: settings.exportFolder,
+    name: 'tsynth-loop',
+  })
   const { patch } = machine
-  await writeExport(path.resolve(exportFolder, `${base}.wav`), loop, patch)
-  await writeExport(path.resolve(exportFolder, `${base}.mid`), loop, patch)
-  return `Saved ${base}.wav and .mid in ${exportFolder}`
+  const name = path.basename(target.file('.wav'))
+  await writeExport(target.file('.wav'), loop, patch, {
+    onProgress(fraction) {
+      machine.say(exportProgressText(name, fraction))
+    },
+  })
+  await writeExport(target.file('.mid'), loop, patch)
+  return savedText(target)
 }
 
 /**

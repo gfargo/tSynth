@@ -1,8 +1,18 @@
 import test from 'ava'
 import { Looper, type BeatLink } from '@gfargo/tsoundkit/looper'
-import type { SyncChange, SyncGrid, SyncRole } from '@gfargo/tsoundkit/sync'
+import {
+  appsNews,
+  type SyncChange,
+  type SyncGrid,
+  type SyncRole,
+} from '@gfargo/tsoundkit/sync'
 import { SynthEngine } from '../engine.js'
-import { appsNews, streamClock, SynthSync } from '../sync.js'
+import {
+  SYNC_APP,
+  streamClock,
+  SynthSync,
+  type SynthSyncOptions,
+} from '../sync.js'
 import { RATE } from './helpers.js'
 
 class FakeLink implements BeatLink {
@@ -42,7 +52,10 @@ class FakeLink implements BeatLink {
   }
 }
 
-const setup = (role: SyncRole = 'follower') => {
+const setup = (
+  role: SyncRole = 'follower',
+  extra: Partial<Pick<SynthSyncOptions, 'problem' | 'resolve'>> = {}
+) => {
   const engine = new SynthEngine(RATE)
   engine.heardFrame = () => engine.frame
   const looper = new Looper(engine, { tempo: 120 })
@@ -56,6 +69,7 @@ const setup = (role: SyncRole = 'follower') => {
       frameHeardAt: (time) => (time - 1000) * RATE,
     },
     looper,
+    ...extra,
     say(message) {
       said.push(message)
     },
@@ -67,9 +81,12 @@ const setup = (role: SyncRole = 'follower') => {
 }
 
 test('who joined or left', (t) => {
-  t.is(appsNews(['tbass'], ['tbass', 'tdrums']), 'tdrums joined in time')
-  t.is(appsNews(['tbass', 'tdrums'], ['tbass']), 'tdrums left')
-  t.is(appsNews(['tbass'], ['tbass']), undefined)
+  t.is(
+    appsNews(['tbass'], ['tbass', 'tdrums'], SYNC_APP),
+    'tdrums joined in time'
+  )
+  t.is(appsNews(['tbass', 'tdrums'], ['tbass'], SYNC_APP), 'tdrums left')
+  t.is(appsNews(['tbass'], ['tbass'], SYNC_APP), undefined)
 })
 
 test('the stream clock turns frames into times on the link and back', (t) => {
@@ -89,7 +106,7 @@ test('a follower takes the leader’s tempo and says who changed it', (t) => {
     grid: { ...link.grid, tempo: 132 },
   })
   t.is(looper.tempo, 132)
-  t.true(said.includes('tpiano set the tempo to 132'))
+  t.true(said.includes('tpiano set the tempo to 132 BPM'))
 })
 
 test('apps joining and the leader leaving are news', (t) => {
@@ -102,14 +119,37 @@ test('apps joining and the leader leaving are news', (t) => {
   link.tell({ reason: 'leader' })
   t.true(said.includes('The leader quit, so tSynth leads now'))
   t.true(changes() >= 2)
-  t.true(sync.status(80).startsWith('Sync: '))
+  t.true(sync.status(80).startsWith('sync: '))
 })
 
-test('a tempo out of reach is out of time', (t) => {
-  const { link, sync } = setup()
-  link.grid = { ...link.grid, tempo: 300 }
+test('a tempo out of reach is out of time, says so and clears', (t) => {
+  const problems: string[] = []
+  let resolved = 0
+  const { link, sync } = setup('follower', {
+    problem(message) {
+      problems.push(message)
+    },
+    resolve() {
+      resolved++
+    },
+  })
+  link.tell({
+    reason: 'tempo',
+    app: 'tpiano',
+    grid: { ...link.grid, tempo: 300 },
+  })
   t.false(sync.inTime)
   t.regex(sync.status(80), /out of time/v)
+  t.deepEqual(problems, [
+    "The others play at 300 BPM; tSynth goes from 40 to 240, so it can't keep in time",
+  ])
+  link.tell({
+    reason: 'tempo',
+    app: 'tpiano',
+    grid: { ...link.grid, tempo: 120 },
+  })
+  t.true(sync.inTime)
+  t.is(resolved, 1)
 })
 
 test('closing lets go of the link', (t) => {

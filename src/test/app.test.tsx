@@ -117,7 +117,7 @@ test('the loop reads in a few words', (t) => {
 test('the header leaves out the least needed parts first', (t) => {
   const { machine } = makeMachine()
   machine.toggleClick()
-  const parts = headerParts(machine, { sync: 'Sync: following tpiano' })
+  const parts = headerParts(machine, { sync: 'sync: following tpiano' })
   const all = new Set(parts.map((part) => part.text))
   t.true(all.has('click off'))
   t.false(all.has('releases estimated'))
@@ -148,7 +148,7 @@ test('a problem with the sound stays in the narrowest header', (t) => {
   const { machine } = makeMachine()
   machine.record()
   const parts = headerParts(machine, {
-    sync: 'Sync: following tpiano',
+    sync: 'sync: following tpiano',
     sound: { noPlayer: true },
   })
   for (const width of [38, 60]) {
@@ -200,7 +200,7 @@ test('the header says muted, even in the smallest window', async (t) => {
   machine.toggleMute()
   for (const width of [38, 78]) {
     const narrow = fitParts(
-      headerParts(machine, { sync: 'Sync: following tpiano' }),
+      headerParts(machine, { sync: 'sync: following tpiano' }),
       width
     ).map((part) => part.text)
     t.true(narrow.includes('muted'), String(width))
@@ -347,7 +347,7 @@ test('the countdown fits in what the rest of the header leaves', (t) => {
   loopThenWait(machine, output, BAR + 100)
   machine.looper.grid = fakeGrid
   machine.playStop()
-  const sync = 'Sync: following tdrums'
+  const sync = 'sync: following tdrums'
   const counts = (parts: readonly HeaderPart[]) =>
     parts.some((part) => /^▶ .*\bin 4\b/v.test(part.text))
   for (const width of [38, 60, 78, 120]) {

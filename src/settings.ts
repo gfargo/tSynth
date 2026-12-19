@@ -1,5 +1,3 @@
-import os from 'node:os'
-import path from 'node:path'
 import { splitCommand } from '@gfargo/tsoundkit/players'
 import {
   loadSettings,
@@ -26,13 +24,13 @@ const shared = sharedSettings([
   'latency',
   'playerBuffer',
   'keys',
+  'exportFolder',
 ])
 
 export const SETTINGS = {
   ...shared.schema,
   undo: 'number',
   tempo: 'number',
-  exportFolder: 'string',
   theme: 'string',
 } as const
 
@@ -90,21 +88,7 @@ const checks: SettingChecks<typeof SETTINGS> = {
   stream: commandReason,
   undo: undoBudgetReason,
   tempo: tempoReason,
-  exportFolder: (value) => (value.trim() === '' ? 'is empty' : undefined),
   theme: oneOfCheck(THEME_SETTINGS),
-}
-
-/**
-A folder named in the settings file, as a full path: `~` is the home
-folder, and a relative path starts from the settings file's own folder, so
-it means the same wherever tSynth is started.
-*/
-const settingFolder = (value: string, file: string): string => {
-  const fromHome =
-    value === '~' || value.startsWith('~/') || value.startsWith('~\\')
-  return fromHome
-    ? path.join(os.homedir(), value.slice(1))
-    : path.resolve(path.dirname(file), value)
 }
 
 /**
@@ -118,12 +102,7 @@ export const readSettings = (
     checks,
     app: 'tSynth',
   })
-  const values: Settings =
-    read.exportFolder === undefined
-      ? read
-      : { ...read, exportFolder: settingFolder(read.exportFolder, file) }
-
-  return { values, problems }
+  return { values: read, problems }
 }
 
 /**
