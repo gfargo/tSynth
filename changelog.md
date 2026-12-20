@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.3](https://github.com/gfargo/tSynth/compare/v0.12.2...v0.12.3) (2026-12-20)
+
+
+### 🐞 Bug Fixes
+
+* list bound keys in --help, and quit through tSoundKit's endProcess ([#44](https://github.com/gfargo/tSynth/issues/44)) ([784e5d7](https://github.com/gfargo/tSynth/commit/784e5d72c8258bc682ab9273d971191643f7c43e))
+
 ## [0.12.2](https://github.com/gfargo/tSynth/compare/v0.12.1...v0.12.2) (2026-12-20)
 
 
