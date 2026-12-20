@@ -113,7 +113,7 @@ The loop is saved as you go, and opens, stopped, the next time you start tSynth:
 
 Press `?` at any time for the full list of keys. tSynth needs at least 40×18; anything smaller shows a note asking for more room while the sound keeps playing.
 
-![The tSynth help screen](media/tsynth-help.svg)
+![The tSynth help screen, page 1 of 2, with the turn-pages footer](media/tsynth-help.svg)
 
 ## Options
 
