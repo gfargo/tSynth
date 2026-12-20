@@ -3,7 +3,7 @@ import { render } from 'ink-testing-library'
 import React from 'react'
 import { fitHeader as fitParts } from '@gfargo/tsoundkit/header'
 import type { LoopGrid } from '@gfargo/tsoundkit/looper'
-import { delay, eventually, plain } from '@gfargo/tsoundkit/testing'
+import { delay, plain, shows } from '@gfargo/tsoundkit/testing'
 import { renderSized } from '@gfargo/tsoundkit/testing/ink'
 import type { SynthMachine } from '../machine.js'
 import App, {
@@ -391,19 +391,13 @@ test('the screen counts down as the beats go by', async (t) => {
   machine.looper.grid = fakeGrid
   machine.playStop()
   const app = render(<App machine={machine} />)
-  await delay(20)
   const header = () => plain(app.lastFrame()).split('\n', 1)[0] ?? ''
   // The screen redraws on its own timer: look until it has.
-  const shows = async (pattern: RegExp) =>
-    eventually(() => pattern.test(header()), { every: 20 })
-
-  t.regex(header(), /▶ starts on the next bar, in 4 beats/v)
+  t.true(await shows(header, /▶ starts on the next bar, in 4 beats/v))
   output.advance(BEAT / RATE)
-  await shows(/in 3 beats/v)
-  t.regex(header(), /▶ starts on the next bar, in 3 beats/v)
+  t.true(await shows(header, /▶ starts on the next bar, in 3 beats/v))
   output.advance((2 * BAR - machine.engine.frame) / RATE)
-  await shows(/▶ 1\.1 of 1 bar/v)
-  t.regex(header(), /▶ 1\.1 of 1 bar/v)
+  t.true(await shows(header, /▶ 1\.1 of 1 bar/v))
   t.notRegex(header(), /starts/v)
   app.unmount()
   machine.dispose()
