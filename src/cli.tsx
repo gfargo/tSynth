@@ -5,6 +5,7 @@ import process from 'node:process'
 import { Autosaver, saveProblems } from '@gfargo/tsoundkit/autosave'
 import type { SoundState } from '@gfargo/tsoundkit/header'
 import {
+  boundKeysHelp,
   keyReleaseHelpText,
   keysHelpText,
   settingsHelpText,
@@ -39,7 +40,11 @@ import {
 import { checkTerminal, readFlags } from '@gfargo/tsoundkit/cli'
 import meow from 'meow'
 import React from 'react'
-import { actionKeyLabel, applyKeysSetting } from '@gfargo/tsoundkit/keymap'
+import {
+  actionKeyLabel,
+  applyKeysSetting,
+  type SharedAction,
+} from '@gfargo/tsoundkit/keymap'
 import { syncMessages } from '@gfargo/tsoundkit/sync'
 import {
   exportProgressText,
@@ -80,10 +85,18 @@ const loopFile = loopPath('tsynth')
 const stateFile = defaultStatePath()
 
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation -- the help shows literal {rate} placeholders */
-const cli = readFlags(
-  () =>
-    meow(
-      `
+/**
+The first key of a shared action, as the keys setting left it, for the help.
+*/
+const firstKey = (action: SharedAction): string =>
+  actionKeyLabel(KEYS, action, { first: true })
+
+/**
+The --help text. Built only for --help, once the keys setting is applied,
+so it lists the keys as the user bound them.
+*/
+const helpText = (): string =>
+  `
   Usage
     $ tsynth                   Play
     $ tsynth patches           List the patches tSynth comes with
@@ -97,7 +110,7 @@ const cli = readFlags(
     --stream         Custom command that plays raw audio from stdin,
                      e.g. "pacat --raw --rate={rate} --channels={channels}"
     --latency        Output latency in seconds, to line up recorded notes
-    --undo           Notes Backspace can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
+    --undo           Notes ${firstKey('takeBackNote')} can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
     --sync           Play in time with tPiano, tDrums, tBass or tBand
                      running with --sync in another terminal
     --no-fx          Don't send to tFx (sends only while tFx is running)
@@ -109,23 +122,24 @@ const cli = readFlags(
 
   Your sounds
     V picks another patch; arrows and Tab change its settings as it
-    plays. Switching away from a patch you changed says so, and Ctrl+Y
+    plays. Switching away from a patch you changed says so, and ${firstKey('bringBack')}
     brings it back. Shift+1 to Shift+4 keep it on a number key; the patch you
     play, your kept patches and the arpeggiator are saved as you go in
     ${stateFile}
 
   Your loop
-    Enter records from your first note. Enter again closes the loop and
-    keeps recording over it, a layer each pass; Enter once more just plays.
-    ${keysFor('clear')} twice clears it, and Backspace brings it back.
+    ${firstKey('record')} records from your first note. ${firstKey('record')} again closes the loop and
+    keeps recording over it, a layer each pass; ${firstKey('record')} once more just plays.
+    ${keysFor('clear')} twice clears it, and ${firstKey('takeBackNote')} brings it back.
     The loop is saved as you go in
     ${loopFile}
-    and opens, stopped, at the next start: Space plays it. tsynth export
+    and opens, stopped, at the next start: ${firstKey('playStop')} plays it. tsynth export
     writes it out with the patch you're playing.
 
 ${soundHelpText('tSynth')}
 
 ${settingsHelpText({
+  boundKeys: true,
   file: defaultSettingsPath(),
   flags: ['output', 'stream', 'latency', 'undo', 'tempo'],
   keysExample: { action: 'record', key: 'n' },
@@ -150,13 +164,22 @@ ${keyReleaseHelpText(
     one. Set NO_COLOR to draw without colors. Held keys and the picked
     setting then show in reverse video.
 ${keysHelpText(helpSections())}
-`,
-      {
-        importMeta: import.meta,
-        flags: FLAGS,
-      }
+`
+
+const cli = readFlags(
+  (_argv, help = '') =>
+    meow(help, {
+      importMeta: import.meta,
+      flags: FLAGS,
+    }),
+  {
+    ...LAUNCH,
+    help: boundKeysHelp(
+      KEYS,
+      { file: defaultSettingsPath(), own: APP_KEYS, app: 'tSynth' },
+      helpText
     ),
-  LAUNCH
+  }
 )
 /* eslint-enable unicorn/no-incorrect-template-string-interpolation -- end of help text */
 
