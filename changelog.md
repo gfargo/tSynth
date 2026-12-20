@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.12.2](https://github.com/gfargo/tSynth/compare/v0.12.1...v0.12.2) (2026-12-20)
+
+
+### 📝 Documentation
+
+* retake the screenshots for the current screens ([#41](https://github.com/gfargo/tSynth/issues/41)) ([0f4ae4b](https://github.com/gfargo/tSynth/commit/0f4ae4b7e06e67368c4b00b621673ab6d8edf581))
+
+
+### ✅ Tests
+
+* make timing-sensitive tests deterministic ([#43](https://github.com/gfargo/tSynth/issues/43)) ([f741ac6](https://github.com/gfargo/tSynth/commit/f741ac64234dd7d2b03bada47d3985eb7acc6dd0))
+
 ## [0.12.1](https://github.com/gfargo/tSynth/compare/v0.12.0...v0.12.1) (2026-12-19)
 
 
