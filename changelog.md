@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.4](https://github.com/gfargo/tSynth/compare/v0.12.3...v0.12.4) (2026-12-21)
+
+
+### 📝 Documentation
+
+* say tFx follows the beat too ([#46](https://github.com/gfargo/tSynth/issues/46)) ([4ac8eb2](https://github.com/gfargo/tSynth/commit/4ac8eb2ecd683449e07f62fcd21aed20fb31632d))
+
 ## [0.12.3](https://github.com/gfargo/tSynth/compare/v0.12.2...v0.12.3) (2026-12-20)
 
 
