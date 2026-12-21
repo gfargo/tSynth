@@ -7,7 +7,7 @@
 
 A polyphonic synth for your terminal, built with TypeScript, React and [Ink](https://github.com/vadimdemedes/ink).
 
-Play leads, pads and chords on your keyboard, shape the sound while it plays, and let the arpeggiator run over a chord while you record a loop to play over. tSynth makes its own sound, so there's nothing to download, and it plays in time with tDrums, tPiano, tBass and tBand.
+Play leads, pads and chords on your keyboard, shape the sound while it plays, and let the arpeggiator run over a chord while you record a loop to play over. tSynth makes its own sound, so there's nothing to download, and it plays in time with tDrums, tPiano, tBass, tBand and tFx.
 
 ![tSynth arpeggiating a held minor seventh chord while the filter cutoff is swept up and back down](media/tsynth-arp.gif)
 
@@ -20,7 +20,7 @@ Play leads, pads and chords on your keyboard, shape the sound while it plays, an
 - **One-key chords**: thirteen shapes, from major to ninths, under every note key
 - **A looper** that records what you play, closes the loop on your second `Enter` and keeps recording over it in layers
 - **WAV and MIDI export** of your loop, from inside the app or the command line
-- **Plays in time with tDrums, tPiano, tBass and tBand** with `--sync`
+- **Plays in time with tDrums, tPiano, tBass, tBand and tFx** with `--sync`
 
 ## Install
 
@@ -183,16 +183,16 @@ tsynth export                     # a new .wav in your exportFolder
 
 The WAV keeps the patch's release ringing out after the last note. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. With no file name, `tsynth export` writes a new `tsynth-loop-<time>.wav` in the `exportFolder` setting's folder (made if it isn't there), or in the folder you're in if it isn't set. A path you type wins, and a relative one starts from the folder you're in. `9` inside tSynth writes both files to the same place, with a new name each time; if a file of that name is there anyway, nothing is written and the message says `… is there already; nothing was saved`. The WAV is rendered and written in slices, so the screen keeps drawing and the sound keeps playing, and the message line shows how far it has got, such as `Writing tsynth-loop-20261219-101500.wav… 40%`. A WAV file can be at most 20 minutes long (counting the loops, not the tail), and a longer one is turned down before any work is done. A file is written whole or not at all.
 
-### Playing with tDrums, tPiano, tBass and tBand
+### Playing with tDrums, tPiano, tBass, tBand and tFx
 
-Start tSynth with `--sync`, and [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano), [tBass](https://github.com/gfargo/tBass) or [tBand](https://github.com/gfargo/tBand) with `--sync` in another terminal, and they play on one beat:
+Start tSynth with `--sync`, and [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano), [tBass](https://github.com/gfargo/tBass), [tBand](https://github.com/gfargo/tBand) or [tFx](https://github.com/gfargo/tFx) with `--sync` in another terminal, and they play on one beat:
 
 ```bash
 tdrums --sync   # in one terminal
 tsynth --sync   # in another
 ```
 
-The first app you start leads and the others follow its tempo. The loop starts on the next bar of the shared beat, the arpeggiator steps in time with that beat, and a tempo change in any app reaches all of them. Until the loop's first bar, the top line counts down the beats to it, such as `▶ starts on the next bar, in 3 beats`. The same line says how the link stands, such as `sync: following tdrums` (shorter as the window narrows: `sync: following`, `sync: follow`), or `sync: leading, no other apps yet` while tSynth is on its own. When the others play at a tempo tSynth can't (it goes from 40 to 240 BPM), the line says `sync: out of time` and a message names the tempos. The apps link on the same computer, for the same user.
+The first app you start leads and the others follow its tempo. The loop starts on the next bar of the shared beat, the arpeggiator steps in time with that beat, and a tempo change in any app reaches all of them. tFx follows the beat too, so its echo lands on it. Until the loop's first bar, the top line counts down the beats to it, such as `▶ starts on the next bar, in 3 beats`. The same line says how the link stands, such as `sync: following tdrums` (shorter as the window narrows: `sync: following`, `sync: follow`), or `sync: leading, no other apps yet` while tSynth is on its own. When the others play at a tempo tSynth can't (it goes from 40 to 240 BPM), the line says `sync: out of time` and a message names the tempos. The apps link on the same computer, for the same user.
 
 ### Playing through tFx
 
