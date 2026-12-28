@@ -79,7 +79,7 @@ export const helpNotesText = (midi: readonly string[] = []): string[] => {
     `V and 1-4 switch patch at once; a patch changed since it was picked shows "*", and ${bringBack} brings it back after a switch.`,
     ...(midi.length > 0
       ? [
-          `MIDI: ${midi.join(', ')} plays every note it has, as hard as you strike it. Its pedal holds its notes, and its mod wheel adds vibrato.`,
+          `MIDI: ${midi.join(', ')} plays every note it has, as hard as you strike it. Its pedal holds its notes, its mod wheel adds vibrato, and its knobs turn the filter, envelope, LFO and volume.`,
         ]
       : []),
     'Your patches, your kept slots and the loop are saved as you go.',

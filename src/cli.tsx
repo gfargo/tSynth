@@ -65,6 +65,7 @@ import {
 import { FLAGS, LAUNCH } from './flags.js'
 import { APP_KEYS, KEYS, keysFor } from './keys.js'
 import { SynthMachine } from './machine.js'
+import { MIDI_PARTS } from './midi.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
 import {
   defaultSettingsPath,
@@ -117,7 +118,8 @@ const helpText = (): string =>
                      running with --sync in another terminal
     --midi           Which MIDI keyboards play it: auto (default: every one
                      plugged in, now or later), off, or part of a device's
-                     name, such as --midi keystep
+                     name, such as --midi keystep; and which parts of it,
+                     such as auto:keys or keystep:keys+knobs
     --no-fx          Don't send to tFx (sends only while tFx is running)
     --fresh          Start without the loop kept from last time; it stays
                      kept until you record a new one
@@ -135,8 +137,10 @@ const helpText = (): string =>
   MIDI keyboards
     A MIDI keyboard plays every note it has, as hard as you strike it,
     through the chord shape, the arpeggiator and into the loop. Its sustain
-    pedal holds its notes and its mod wheel adds vibrato. Notes on channel
-    10, where drum pads play, are left out.
+    pedal holds its notes and its mod wheel adds vibrato. Its knobs, from
+    the left, turn the cutoff, resonance, filter envelope amount, attack,
+    release, LFO rate, LFO to filter and volume.
+    Drum pads are left out: --midi auto:keys+pads+knobs plays them too.
 
   Your loop
     ${firstKey('record')} records from your first note. ${firstKey('record')} again closes the loop and
@@ -417,7 +421,7 @@ const [{ output, problems: soundProblems }, link, midi] = await Promise.all([
     : undefined,
   // Those plugged in later play too. Where MIDI can't load, tSynth runs
   // without it, and says so only when a device was asked for.
-  openMidiInput({ want: options.midi }),
+  openMidiInput({ want: options.midi, only: MIDI_PARTS }),
 ])
 if (midi.problem !== undefined) {
   problems.push({ text: midi.problem, id: 'midi' })

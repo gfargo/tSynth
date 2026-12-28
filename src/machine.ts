@@ -5,7 +5,13 @@ import {
   type HeldNote,
   type LooperState,
 } from '@gfargo/tsoundkit/looper'
-import { PATCHES, samePatch, type Patch } from '@gfargo/tsoundkit/patches'
+import {
+  paramText,
+  PATCHES,
+  patchParam,
+  samePatch,
+  type Patch,
+} from '@gfargo/tsoundkit/patches'
 import type { ArpSettings } from '@gfargo/tsoundkit/arp'
 import {
   ConfirmTwice,
@@ -18,6 +24,7 @@ import type { MidiInputEvent } from '@gfargo/tsoundkit/midi-input'
 import { clearedMessage, unclearedMessage } from '@gfargo/tsoundkit/undo'
 import { actionKeyLabel } from '@gfargo/tsoundkit/keymap'
 import { KEYS, midiForKey } from './keys.js'
+import { knobTurn, type KnobTurn } from './midi.js'
 import type { SynthEngine } from './engine.js'
 import { sectionRows, SECTIONS, nudgeRow, type Section } from './panel.js'
 import {
@@ -38,10 +45,6 @@ export const LOUD_VELOCITY = 112
 The MIDI controller number of the mod wheel.
 */
 const MOD_WHEEL = 1
-/**
-MIDI's channel 10, counted from 0: drums, which a keyboard's pads play on.
-*/
-const DRUM_CHANNEL = 9
 /**
 The LFO pitch knob the mod wheel reaches at the top: a semitone of vibrato.
 */
@@ -397,15 +400,11 @@ export class SynthMachine {
   What a MIDI keyboard does. Its notes play as the letters do, chord shape,
   arpeggiator and loop included, but at their own pitch, whatever octave the
   letters are on, and as hard as they are struck. Its sustain pedal holds
-  its own notes, and its mod wheel adds vibrato. Drum pads play nothing.
+  its own notes, its mod wheel adds vibrato, and its knobs turn the patch.
   */
   hearMidi(event: MidiInputEvent): void {
     switch (event.type) {
       case 'noteOn': {
-        if (event.channel === DRUM_CHANNEL) {
-          break
-        }
-
         // As any key does, it forgets a "press again" question.
         this.hearKey(undefined)
         // Struck again while the pedal holds it: it starts afresh.
@@ -435,8 +434,14 @@ export class SynthMachine {
       }
 
       case 'control': {
-        if (event.controller === MOD_WHEEL) {
+        if (event.controller === MOD_WHEEL && event.control?.kind !== 'knob') {
           this.setModWheel(event.value / 127)
+          break
+        }
+
+        const turn = knobTurn(event)
+        if (turn !== undefined) {
+          this.turnKnob(turn)
         }
 
         break
@@ -997,6 +1002,21 @@ export class SynthMachine {
         this.release(id)
       }
     }
+  }
+
+  /**
+  Change the patch as the arrows do, to where the knob is, and say so: the
+  panel may be on another page.
+  */
+  private turnKnob({ key, value }: KnobTurn): void {
+    if (this.patch[key] === value) {
+      return
+    }
+
+    this.hearKey(undefined)
+    this.setPatch({ ...this.patch, [key]: value }, this.stateValue.source)
+    const { section, label } = patchParam(key)
+    this.say(`${section} ${label}: ${paramText(this.patch, key)}`)
   }
 
   private setModWheel(value: number): void {
