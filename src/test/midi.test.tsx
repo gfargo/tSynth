@@ -1,12 +1,14 @@
 import test from 'ava'
-import type {
-  MidiInputEvent,
-  MidiInputListener,
+import {
+  MidiInput,
+  type MidiInputEvent,
+  type MidiInputListener,
 } from '@gfargo/tsoundkit/midi-input'
 import { delay, eventually, shows } from '@gfargo/tsoundkit/testing'
 import { renderSized } from '@gfargo/tsoundkit/testing/ink'
 import React from 'react'
 import { PLAIN_VELOCITY, type SynthMachine } from '../machine.js'
+import { KNOBS, knobTurn, MIDI_PARTS } from '../midi.js'
 import App, { headerParts } from '../ui/app.js'
 import { helpNotesText } from '../ui/help.js'
 import { makeMachine } from './helpers.js'
@@ -68,13 +70,138 @@ test('a MIDI note plays at its own pitch, whatever octave the letters are on', (
   machine.dispose()
 })
 
-test('drum pads, on channel 10, play nothing', (t) => {
-  const { machine, held } = makePlayed()
-  const pad = { ...from(36), channel: 9, key: 'midi 0 9 36' }
-  machine.hearMidi({ type: 'noteOn', ...pad, velocity: 100 })
-  t.deepEqual(held(), [])
-  machine.hearMidi({ type: 'noteOff', ...pad })
-  t.deepEqual(machine.heldNotes, [])
+/**
+The events the device `port` sends for `messages`, with the `midi` setting `want`, as
+tSynth listens to them.
+*/
+const heard = (
+  port: string,
+  messages: ReadonlyArray<readonly number[]>,
+  want?: string
+): MidiInputEvent[] => {
+  let send: ((bytes: number[]) => void) | undefined
+  class Input {
+    getPortCount() {
+      return 1
+    }
+
+    getPortName() {
+      return port
+    }
+
+    openPort() {
+      // Only listened to.
+    }
+
+    destroy() {
+      // Nothing to close.
+    }
+
+    on(_event: 'message', listener: (time: number, bytes: number[]) => void) {
+      send = (bytes) => {
+        listener(0, bytes)
+      }
+    }
+  }
+
+  const input = new MidiInput({ Input }, { want, only: MIDI_PARTS })
+  const events: MidiInputEvent[] = []
+  input.listen({
+    event(event) {
+      events.push(event)
+    },
+  })
+  for (const bytes of messages) {
+    send?.([...bytes])
+  }
+
+  input.close()
+  return events
+}
+
+const LAUNCHKEY = 'Launchkey MK3 49 LKMK3 MIDI Out'
+const PAD = [0x99, 36, 100]
+
+test('drum pads play only when the setting asks for them', (t) => {
+  const key = [0x90, 60, 100]
+  const notes = (want?: string) =>
+    heard(LAUNCHKEY, [PAD, key], want)
+      .filter((event) => event.type === 'noteOn')
+      .map((event) => event.note)
+  t.deepEqual(notes(), [60])
+  t.deepEqual(notes('auto:pads'), [36])
+  t.deepEqual(notes('launchkey:keys+pads'), [36, 60])
+})
+
+test("a known controller's knobs turn the patch, from the left", (t) => {
+  const { machine } = makePlayed()
+  const before = machine.patch
+  const turned = KNOBS.map((_key, index) => [0xb0, 21 + index, 127])
+  for (const event of heard(LAUNCHKEY, turned)) {
+    machine.hearMidi(event)
+  }
+
+  for (const key of KNOBS) {
+    t.is(machine.patch[key], 1, key)
+  }
+
+  t.true(machine.edited)
+  t.is(machine.message, 'voice volume: 100%')
+  t.is(machine.patch.sustain, before.sustain)
+  machine.dispose()
+})
+
+test('its faders and buttons turn nothing, even on a number set aside for a sound', (t) => {
+  const { machine } = makePlayed()
+  const { patch } = machine
+  const fader = [0xb0, 74, 127]
+  for (const event of [
+    ...heard(LAUNCHKEY, [fader]),
+    ...heard(LAUNCHKEY, [fader], 'auto:faders'),
+  ]) {
+    machine.hearMidi(event)
+  }
+
+  t.is(machine.patch, patch)
+  machine.dispose()
+})
+
+test('on another device, the numbers MIDI sets aside turn the patch', (t) => {
+  const { machine } = makePlayed()
+  const { patch } = machine
+  for (const event of heard('Some Keyboard', [
+    [0xb0, 74, 0],
+    [0xb0, 71, 127],
+    [0xb0, 20, 127],
+  ])) {
+    machine.hearMidi(event)
+  }
+
+  t.deepEqual(machine.patch, { ...patch, cutoff: 0, resonance: 1 })
+  machine.dispose()
+})
+
+test('a knob that goes both ways is at nothing in the middle', (t) => {
+  const at = (value: number) => {
+    const [event] = heard(LAUNCHKEY, [[0xb0, 23, value]])
+    return event?.type === 'control' ? knobTurn(event)?.value : undefined
+  }
+
+  t.deepEqual(
+    [0, 64, 127].map((value) => at(value)),
+    [-1, 0, 1]
+  )
+})
+
+test('a patch turned by a knob comes back with Ctrl+Y after a switch', (t) => {
+  const { machine } = makePlayed()
+  const [event] = heard(LAUNCHKEY, [[0xb0, 21, 10]])
+  machine.hearMidi(event!)
+  const turned = machine.patch
+  machine.nextPatch(1)
+  t.notDeepEqual(machine.patch, turned)
+  machine.bringBack()
+  t.deepEqual(machine.patch, turned)
   machine.dispose()
 })
 
