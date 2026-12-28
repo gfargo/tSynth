@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.1](https://github.com/gfargo/tSynth/compare/v0.14.0...v0.14.1) (2026-12-28)
+
+
+### 🐞 Bug Fixes
+
+* leave out MIDI notes played while the app is suspended ([#52](https://github.com/gfargo/tSynth/issues/52)) ([98b1f86](https://github.com/gfargo/tSynth/commit/98b1f86e555400bac8f85d88201afa3948b1fafd))
+
 ## [0.14.0](https://github.com/gfargo/tSynth/compare/v0.13.0...v0.14.0) (2026-12-28)
 
 
