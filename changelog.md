@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/gfargo/tSynth/compare/v0.13.0...v0.14.0) (2026-12-28)
+
+
+### 🌟 New Features
+
+* turn the patch from a MIDI controller's knobs, and tell its keys from its pads ([#50](https://github.com/gfargo/tSynth/issues/50)) ([548c75b](https://github.com/gfargo/tSynth/commit/548c75bdd33469e28b3129b7be683f887f04f7f3))
+
 ## [0.13.0](https://github.com/gfargo/tSynth/compare/v0.12.4...v0.13.0) (2026-12-28)
 
 
