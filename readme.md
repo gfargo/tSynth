@@ -106,14 +106,14 @@ Mono and legato patches (Saw Lead, Square Lead, Acid, Sub Bass, Wobble) play one
 
 ### MIDI keyboards
 
-Plug in a MIDI keyboard, before or after you start tSynth, and play: the header names it (`midi: KeyStep 37`). It plays every note it has, whatever octave the letters are on, each as loud as you strike it (as far as the patch's velocity setting goes). Its notes work as the letters' do: a chord shape picked with `C` plays the whole chord from each key (`Shift+C` back to single notes), the arpeggiator runs over the keys you hold, and what you play goes into the loop with its velocity. The keys drawn on screen light only for the notes they cover.
+Plug in a MIDI keyboard, before or after you start tSynth, and play: the header names it (`midi: KeyStep 37`). It plays every note it has, whatever octave the letters are on, each as loud as you strike it (as far as the patch's velocity setting goes). Its notes work as the letters' do: a chord shape picked with `C` plays the whole chord from each key (keep pressing `C`, or `Shift+C` to go back, until the line above the keys says `one note a key`, for single notes), the arpeggiator runs over the keys you hold, and what you play goes into the loop with its velocity. The keys drawn on screen light only for the notes they cover.
 
 - **The sustain pedal** holds the MIDI keyboard's notes after you let go, and keeps them in the arpeggio while it's down. It doesn't hold notes played on letters.
 - **The mod wheel** adds up to a semitone of vibrato, at the speed and shape of the patch's LFO, on top of everything playing. It doesn't change the patch, and isn't recorded.
 - Drum pads that play on MIDI channel 10, as most do, are left alone, so they don't sound as low synth notes. A keyboard set to channel 10 won't play either; put it on another channel.
 - The pitch wheel and other knobs do nothing.
 
-`Esc` lets go of its notes too, and pulling the device out ends them. Every note ends when you let go of its key, even in a terminal that doesn't report key releases.
+`Esc` and `Ctrl+Z` let go of its notes and pedal too, and pulling the device out ends them. Every note ends when you let go of its key, even in a terminal that doesn't report key releases.
 
 tSynth listens to every MIDI device unless you choose: `--midi keystep` listens only to devices with that in their name, and `--midi off` to none. Keep the choice as `midi` in the [settings file](#settings). If a device by that name isn't there, tSynth says which ones are, and connects once it's plugged in.
 

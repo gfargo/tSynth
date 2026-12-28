@@ -135,7 +135,8 @@ const helpText = (): string =>
   MIDI keyboards
     A MIDI keyboard plays every note it has, as hard as you strike it,
     through the chord shape, the arpeggiator and into the loop. Its sustain
-    pedal holds its notes and its mod wheel adds vibrato.
+    pedal holds its notes and its mod wheel adds vibrato. Notes on channel
+    10, where drum pads play, are left out.
 
   Your loop
     ${firstKey('record')} records from your first note. ${firstKey('record')} again closes the loop and

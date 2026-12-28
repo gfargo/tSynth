@@ -322,6 +322,18 @@ const renderPlayed = async (...plugged: string[]) => {
   }
 }
 
+test('a note let go on the frame it started on still ends', (t) => {
+  const { machine, engine, strike, letGo, held } = makePlayed()
+  // Nothing renders between them, as when both waited for a busy moment.
+  strike(60)
+  letGo(60)
+  machine.keyDown('d')
+  machine.keyUp('d')
+  t.is(engine.frame, 0)
+  t.deepEqual(held(), [])
+  machine.dispose()
+})
+
 test('the app plays from it, behind the help too', async (t) => {
   const { machine, app, strike, letGo, listening } = await renderPlayed('Keys')
   t.regex(app.frame(), /midi: Keys/v)
@@ -336,11 +348,14 @@ test('the app plays from it, behind the help too', async (t) => {
   machine.dispose()
 })
 
-test('Esc and Ctrl+Z let go of its notes', async (t) => {
-  const { machine, app, strike } = await renderPlayed('Keys')
+test('Esc and Ctrl+Z let go of its notes, those the pedal holds too', async (t) => {
+  const { machine, app, strike, letGo, pedal } = await renderPlayed('Keys')
   for (const key of ['\u{1B}', '\u{1A}']) {
+    pedal(true)
     strike(60)
-    t.deepEqual(machine.heldNotes, [60])
+    strike(64)
+    letGo(60)
+    t.deepEqual(machine.heldNotes, [60, 64])
     app.stdin.write(key)
     // eslint-disable-next-line no-await-in-loop -- one key at a time
     t.true(await eventually(() => machine.heldNotes.length === 0))
