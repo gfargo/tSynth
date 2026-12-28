@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/gfargo/tSynth/compare/v0.14.1...v0.15.0) (2026-12-28)
+
+
+### 🌟 New Features
+
+* know more MIDI controllers ([#54](https://github.com/gfargo/tSynth/issues/54)) ([a97a4a1](https://github.com/gfargo/tSynth/commit/a97a4a1149b428b0419b74d6551234b7a08059c3))
+
 ## [0.14.1](https://github.com/gfargo/tSynth/compare/v0.14.0...v0.14.1) (2026-12-28)
 
 
