@@ -67,16 +67,21 @@ export const helpSections = (): ReadonlyArray<
 ]
 
 /**
-The notes under the keys, naming the shared keys as they are now. Exported
-for tests.
+The notes under the keys, naming the shared keys as they are now, and the
+MIDI keyboards playing (`midi`), if any. Exported for tests.
 */
-export const helpNotesText = (): string[] => {
+export const helpNotesText = (midi: readonly string[] = []): string[] => {
   const record = actionKeyLabel(KEYS, 'record', { first: true })
   const bringBack = actionKeyLabel(KEYS, 'bringBack', { first: true })
   return [
     `${record} records from your first note. ${record} again closes the loop and keeps recording over it, a layer each pass; ${record} once more just plays.`,
     'With the arpeggiator on, held keys play one note at a time in time with the loop; with hold on, they keep going after you let go. Held while recording over the loop, they go in once, for one pass, then the loop plays them.',
     `V and 1-4 switch patch at once; a patch changed since it was picked shows "*", and ${bringBack} brings it back after a switch.`,
+    ...(midi.length > 0
+      ? [
+          `MIDI: ${midi.join(', ')} plays every note it has, as hard as you strike it. Its pedal holds its notes, and its mod wheel adds vibrato.`,
+        ]
+      : []),
     'Your patches, your kept slots and the loop are saved as you go.',
   ]
 }

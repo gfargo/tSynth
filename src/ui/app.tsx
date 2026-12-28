@@ -3,6 +3,7 @@ import React, {
   useEffect,
   useMemo,
   useReducer,
+  useState,
   useSyncExternalStore,
 } from 'react'
 import {
@@ -29,6 +30,7 @@ import {
 import { actionKeyLabel, type SharedAction } from '@gfargo/tsoundkit/keymap'
 import { noteName } from '@gfargo/tsoundkit/instrument'
 import type { Looper } from '@gfargo/tsoundkit/looper'
+import { midiPart, type MidiInput } from '@gfargo/tsoundkit/midi-input'
 import { barWait, type BarWait } from '@gfargo/tsoundkit/sync'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
 import { cellWidth, truncateCells } from '@gfargo/tsoundkit/text'
@@ -71,6 +73,11 @@ type FxLink = {
   onStateChange(listener: (state: HubState | undefined) => void): () => void
 }
 
+/**
+What the app needs of the MIDI devices.
+*/
+type MidiSource = Pick<MidiInput, 'listen' | 'devices'>
+
 export type AppProps = {
   readonly machine: SynthMachine
   /**
@@ -91,6 +98,10 @@ export type AppProps = {
   The send to tFx, when tSynth sends.
   */
   readonly fx?: FxLink
+  /**
+  The MIDI keyboards that play tSynth.
+  */
+  readonly midi?: MidiSource
 }
 
 /**
@@ -126,16 +137,58 @@ const useMachine = (machine: SynthMachine): void => {
   }, [busy])
 }
 
+/**
+Plays the machine from the MIDI devices, and says when one comes or goes.
+Returns the names of those there now.
+*/
+const useMidi = (
+  machine: SynthMachine,
+  midi: MidiSource | undefined
+): readonly string[] => {
+  const [devices, setDevices] = useState(() => midi?.devices ?? [])
+  useEffect(
+    () =>
+      midi?.listen({
+        event(event) {
+          machine.hearMidi(event)
+        },
+        devices({ connected, gone }) {
+          setDevices([...midi.devices])
+          machine.messages.resolve('midi')
+          if (gone.length > 0) {
+            machine.midiGone()
+          }
+
+          machine.say(
+            [
+              connected.length > 0 && `${connected.join(', ')} connected`,
+              gone.length > 0 && `${gone.join(', ')} unplugged`,
+            ]
+              .filter((text) => text !== false)
+              .join('; ')
+          )
+        },
+        problem(text) {
+          machine.problem(text, 'midi')
+        },
+      }),
+    [machine, midi]
+  )
+  return devices
+}
+
 export default function App({
   machine,
   onExport,
   syncText,
   sound,
   fx,
+  midi,
 }: AppProps) {
   useMachine(machine)
   const message = useMessages(machine.messages)
   const fxState = useFxState(fx)
+  const midiDevices = useMidi(machine, midi)
   const { exit, suspendTerminal } = useApp()
   const controls = useMemo(
     () =>
@@ -191,7 +244,7 @@ export default function App({
   // The sections and notes name the keys the keys setting has put there,
   // which are set before the app starts.
   const sections = useMemo(() => helpSections(), [])
-  const notes = useMemo(() => helpNotesText(), [])
+  const notes = useMemo(() => helpNotesText(midiDevices), [midiDevices])
   const syncLine = syncText?.(inner)
   // While the help is open, ↑ ↓ Page Up and Page Down turn its pages.
   const help = useHelp({
@@ -245,7 +298,13 @@ export default function App({
         <Header
           machine={machine}
           inner={inner}
-          context={{ keyRelease, sync, sound: sound?.(), fx: fxState }}
+          context={{
+            keyRelease,
+            sync,
+            sound: sound?.(),
+            fx: fxState,
+            midi: midiDevices,
+          }}
         />
       </Box>
       {showHelp ? (
@@ -404,6 +463,10 @@ export type HeaderContext = {
   readonly sync?: string
   readonly sound?: SoundState
   readonly fx?: HubState
+  /**
+  The MIDI keyboards that play tSynth, by name.
+  */
+  readonly midi?: readonly string[]
 }
 
 /**
@@ -413,7 +476,7 @@ only when there's a problem with it.
 */
 export const headerParts = (
   machine: SynthMachine,
-  { sync, sound, fx }: HeaderContext = {},
+  { sync, sound, fx, midi = [] }: HeaderContext = {},
   width = Infinity
 ): HeaderPart[] => {
   const { looper } = machine
@@ -450,6 +513,7 @@ export const headerParts = (
       drop: 4,
     },
     sync !== undefined && { text: sync, dim: true, drop: 1 },
+    midiPart(midi),
     fxPart(fx),
   ])
   if (wait === undefined) {

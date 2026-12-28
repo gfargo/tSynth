@@ -3,7 +3,12 @@ import path from 'node:path'
 import test from 'ava'
 import { temporaryFolder } from '@gfargo/tsoundkit/testing'
 import { outputNameProblem } from '../output.js'
-import { readSettings, tempoProblem } from '../settings.js'
+import {
+  midiProblem,
+  readSettings,
+  startOptions,
+  tempoProblem,
+} from '../settings.js'
 
 const settingsFile = (settings: Record<string, unknown>) => {
   const folder = temporaryFolder('tsynth-')
@@ -79,6 +84,17 @@ test('a player in the settings file warns that tSynth has no use for it', (t) =>
   t.deepEqual(problems, [
     `"player" in ${file} has no effect in tSynth, so it was skipped`,
   ])
+})
+
+test('midi is auto unless the file or --midi says otherwise', (t) => {
+  t.is(startOptions({}, {}).midi, 'auto')
+  const { values, problems } = readSettings(settingsFile({ midi: 'keystep' }))
+  t.deepEqual(problems, [])
+  t.is(startOptions(values, { midi: undefined }).midi, 'keystep')
+  t.is(startOptions(values, { midi: 'off' }).midi, 'off')
+  t.is(midiProblem('keystep'), undefined)
+  t.regex(midiProblem('')!, /^--midi must be/v)
+  t.is(readSettings(settingsFile({ midi: ' ' })).problems.length, 1)
 })
 
 test('playerBuffer and keys are read, and a bad playerBuffer is skipped', (t) => {
