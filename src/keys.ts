@@ -15,8 +15,9 @@ tSoundKit's key map. What tSynth does differently, on purpose:
 - Letters play notes, laid out as in tPiano: A to ' along the middle row
   for the white keys, W E T Y U O P above for the black ones.
 - Space plays and stops the loop, as in tPiano, tDrums, tBand and tBass.
-  tPiano's sustain pedal is on N; tSynth has no pedal, and the
-  arpeggiator's hold (R) keeps notes going instead.
+  tPiano's sustain pedal is on N; tSynth has no pedal key (a MIDI
+  keyboard's own pedal works), and the arpeggiator's hold (R) keeps notes
+  going instead.
 - Z X and [ ] move the keys an octave, as in tPiano; tBand and tBass use
   [ ] too.
 - Tab moves through the panel's sections, as focus moves between panes in

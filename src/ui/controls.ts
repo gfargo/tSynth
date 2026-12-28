@@ -340,7 +340,9 @@ export class Controls {
       }
 
       case 'suspend': {
+        // A MIDI keyboard's notes too: nothing can end them meanwhile.
         this.tracker.releaseAll()
+        machine.releaseKeys()
         this.options.onSuspend?.()
         break
       }

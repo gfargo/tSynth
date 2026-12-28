@@ -1,3 +1,4 @@
+import { MIDI_AUTO, midiReason } from '@gfargo/tsoundkit/midi-input'
 import { splitCommand } from '@gfargo/tsoundkit/players'
 import {
   loadSettings,
@@ -15,7 +16,8 @@ import { outputNameReason } from './output.js'
 
 /**
 What `settings.json` can hold: the settings every app shares, how many
-notes Backspace can take back, where the export key saves, and the colour
+notes Backspace can take back, where the export key saves, which MIDI
+keyboards play it, and the colour
 theme: auto (from the terminal's background), dark or light.
 */
 const shared = sharedSettings([
@@ -25,6 +27,7 @@ const shared = sharedSettings([
   'playerBuffer',
   'keys',
   'exportFolder',
+  'midi',
 ])
 
 export const SETTINGS = {
@@ -43,6 +46,11 @@ export type StartOptions = {
   playerBuffer: number | undefined
   undo: number
   tempo: number | undefined
+  /**
+  The MIDI keyboards that play it: `auto` for all of them, `off` for none,
+  or part of a device's name.
+  */
+  midi: string
 }
 
 export type Settings = SettingValues<typeof SETTINGS>
@@ -63,6 +71,14 @@ Why `--tempo` can't be used, or undefined.
 export const tempoProblem = (value: number | undefined): string | undefined => {
   const reason = tempoReason(value)
   return reason === undefined ? undefined : `--tempo ${reason}`
+}
+
+/**
+Why `--midi` can't be used, or undefined.
+*/
+export const midiProblem = (value: string | undefined): string | undefined => {
+  const reason = midiReason(value)
+  return reason === undefined ? undefined : `--midi ${reason}`
 }
 
 /**
@@ -124,6 +140,7 @@ export const startOptions = (
       playerBuffer: undefined,
       undo: DEFAULT_UNDO_STEPS,
       tempo: undefined,
+      midi: MIDI_AUTO,
     },
     defined({
       output: settings.output,
@@ -132,6 +149,7 @@ export const startOptions = (
       playerBuffer: settings.playerBuffer,
       undo: settings.undo,
       tempo: settings.tempo,
+      midi: settings.midi,
     }),
     defined(flags)
   )

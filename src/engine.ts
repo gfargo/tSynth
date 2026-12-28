@@ -60,6 +60,13 @@ export type ArpNote = {
 const CLICK_LEVEL = 0.45
 
 /**
+A note the arpeggiator climbed to, brought down by octaves to one MIDI has:
+a loop with a higher one couldn't be opened again.
+*/
+const inMidiRange = (note: number): number =>
+  note > 127 ? note - 12 * Math.ceil((note - 127) / 12) : note
+
+/**
 The whole instrument behind the stream: the synth, the notes and clicks
 waiting for their frame, and the arpeggiator, which steps inside `render`
 so every step lands on its exact frame however busy the screen is.
@@ -338,7 +345,8 @@ export class SynthEngine implements LoopEngine {
       const gate = Math.min(1, this.arp.settings.gate)
       // A tied step ends where the next begins, so the two run together.
       const off = Math.max(on + 1, Math.round(this.nextStep + gate * length))
-      for (const midi of this.arp.next()) {
+      for (const note of this.arp.next()) {
+        const midi = inMidiRange(note)
         const play = this.onArpNote?.({
           midi,
           velocity: this.arpVelocity,

@@ -18,6 +18,7 @@ Play leads, pads and chords on your keyboard, shape the sound while it plays, an
 - **Fourteen patches** to start from, from pads and strings to acid, wobble and bells, and four number keys to keep your own on
 - **An arpeggiator** with seven modes, six rates, up to four octaves and a hold
 - **One-key chords**: thirteen shapes, from major to ninths, under every note key
+- **MIDI keyboards**: plug one in and play, with its own velocity, sustain pedal and mod wheel
 - **A looper** that records what you play, closes the loop on your second `Enter` and keeps recording over it in layers
 - **WAV and MIDI export** of your loop, from inside the app or the command line
 - **Plays in time with tDrums, tPiano, tBass, tBand and tFx** with `--sync`
@@ -103,6 +104,21 @@ Once you change a setting, the patch is your own. `V` and `1`–`4` still switch
 
 Mono and legato patches (Saw Lead, Square Lead, Acid, Sub Bass, Wobble) play one note at a time: with a chord shape on, a key plays the chord's top note, only that key lights, and tSynth says so.
 
+### MIDI keyboards
+
+Plug in a MIDI keyboard, before or after you start tSynth, and play: the header names it (`midi: KeyStep 37`). It plays every note it has, whatever octave the letters are on, each as loud as you strike it (as far as the patch's velocity setting goes). Its notes work as the letters' do: a chord shape picked with `C` plays the whole chord from each key (`Shift+C` back to single notes), the arpeggiator runs over the keys you hold, and what you play goes into the loop with its velocity. The keys drawn on screen light only for the notes they cover.
+
+- **The sustain pedal** holds the MIDI keyboard's notes after you let go, and keeps them in the arpeggio while it's down. It doesn't hold notes played on letters.
+- **The mod wheel** adds up to a semitone of vibrato, at the speed and shape of the patch's LFO, on top of everything playing. It doesn't change the patch, and isn't recorded.
+- Drum pads that play on MIDI channel 10, as most do, are left alone, so they don't sound as low synth notes. A keyboard set to channel 10 won't play either; put it on another channel.
+- The pitch wheel and other knobs do nothing.
+
+`Esc` lets go of its notes too, and pulling the device out ends them. Every note ends when you let go of its key, even in a terminal that doesn't report key releases.
+
+tSynth listens to every MIDI device unless you choose: `--midi keystep` listens only to devices with that in their name, and `--midi off` to none. Keep the choice as `midi` in the [settings file](#settings). If a device by that name isn't there, tSynth says which ones are, and connects once it's plugged in.
+
+MIDI uses [`@julusian/midi`](https://github.com/Julusian/node-midi), an optional native module that npm installs along with tSynth. Where it can't be installed or loaded, tSynth runs without MIDI. On Linux it needs ALSA's sequencer.
+
 ### Looping
 
 Press `Enter`, and recording starts from your first note. Press `Enter` again to close the loop: it plays back from the top and keeps recording over itself, a layer each pass. Press `Enter` once more to just play it. `Space` plays and stops the loop, `Backspace` takes back the last note and `Delete` (or `Shift+Backspace`) the last layer. `Ctrl+Y` brings back what was taken back, newest first, until you record a new note. `\` clears the loop when pressed twice within a few seconds (any other key forgets the question), and `Backspace` brings a cleared loop back. The header shows where the loop is and how many layers it has, such as `● 1.2 of 2 bars overdub 2 layers`.
@@ -125,6 +141,7 @@ Press `?` at any time for the full list of keys. tSynth needs at least 40×18; a
 --latency        Output latency in seconds, to line up recorded notes
 --undo           Notes Backspace can take back, 0-1000 (default 50)
 --sync           Play in time with tPiano, tDrums, tBass or tBand running with --sync in another terminal
+--midi           Which MIDI keyboards play it: auto (default), off or part of a device's name
 --no-fx          Don't send to tFx (sends only while tFx is running)
 --fresh          Start without the loop kept from last time
 --loops          With export: how many times to play the loop, 1-64 (default 1)
@@ -155,6 +172,7 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 | `keys`         |             | Moves shared keys, see below                                                                                                                                                                                        |
 | `undo`         | `--undo`    | Notes `Backspace` can take back, 0 to 1000                                                                                                                                                                          |
 | `tempo`        | `--tempo`   | Tempo in BPM, 40 to 240                                                                                                                                                                                             |
+| `midi`         | `--midi`    | The MIDI keyboards to play from: `auto` (the default, every one), `off`, or part of a device's name (see [MIDI keyboards](#midi-keyboards))                                                                         |
 | `exportFolder` |             | Where the export key and `tsynth export` with no file name save (the folder you started in unless set; made if it isn't there). `~` is your home folder, and a relative path starts from the settings file's folder |
 | `theme`        |             | `auto` (the default: from the terminal's background), `dark` or `light`                                                                                                                                             |
 
@@ -242,7 +260,7 @@ yarn screenshots  # retake the readme's screenshots (needs tmux; ffmpeg for the 
 - `src/machine.ts` is the synth itself, with no UI: held keys, chords, the arpeggiator, patches and the looper. The Ink app in `src/ui` only renders its state and sends it keys.
 - `src/engine.ts` plays the notes on tSoundKit's polyphonic synth, on their exact sample.
 - `src/panel.ts` lays out the panel's sections and rows; `src/state.ts` saves and loads patches.
-- The synth voice, the patches, the arpeggiator, chord shapes, the looper, key press and release, the shared key map, settings, sync, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
+- The synth voice, the patches, the arpeggiator, chord shapes, the looper, MIDI keyboards, key press and release, the shared key map, settings, sync, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
 - `scripts/scenes.mjs` lists the pictures in `media`, and `yarn screenshots` (`tsoundkit-shots`) retakes them from the built app, in tmux, with nothing from your home folder. `yarn screenshots tsynth-help` retakes just one.
 
 ## Releasing

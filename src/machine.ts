@@ -14,6 +14,7 @@ import {
 import { noteName } from '@gfargo/tsoundkit/instrument'
 import type { KeyEventType } from '@gfargo/tsoundkit/key-tracker'
 import { MessageBoard } from '@gfargo/tsoundkit/messages'
+import type { MidiInputEvent } from '@gfargo/tsoundkit/midi-input'
 import { clearedMessage, unclearedMessage } from '@gfargo/tsoundkit/undo'
 import { actionKeyLabel } from '@gfargo/tsoundkit/keymap'
 import { KEYS, midiForKey } from './keys.js'
@@ -32,6 +33,19 @@ How hard a key plays, as MIDI velocity: plain, and with Shift.
 */
 export const PLAIN_VELOCITY = 80
 export const LOUD_VELOCITY = 112
+
+/**
+The MIDI controller number of the mod wheel.
+*/
+const MOD_WHEEL = 1
+/**
+MIDI's channel 10, counted from 0: drums, which a keyboard's pads play on.
+*/
+const DRUM_CHANNEL = 9
+/**
+The LFO pitch knob the mod wheel reaches at the top: a semitone of vibrato.
+*/
+const MOD_WHEEL_DEPTH = Math.sqrt(1 / 12)
 
 /**
 What the machine needs of the sound output.
@@ -77,12 +91,22 @@ to keep in slot 1, and so on.
 export type AskKey = 'clear' | `keep${number}`
 
 /**
-A key held down: the notes it started and their recordings.
+A key held down, a letter or a MIDI keyboard's: the note it is, how hard it
+was struck (1 to 127), the notes it started and their recordings.
 */
 type HeldKey = {
+  root: number
+  velocity: number
   notes: number[]
   handles: Array<HeldNote | undefined>
-  loud: boolean
+  /**
+  Let go of, and held only by the MIDI keyboard's sustain pedal.
+  */
+  pedalled: boolean
+  /**
+  The engine frame its notes start at, unless the arpeggiator plays them.
+  */
+  frame?: number
 }
 
 /**
@@ -109,7 +133,18 @@ export class SynthMachine {
   private stateValue: SynthState
   private readonly output: MachineOutput
   private readonly listeners = new Set<() => void>()
+  /**
+  The keys held, by letter, or by the `key` of a MIDI keyboard's event.
+  */
   private readonly held = new Map<string, HeldKey>()
+  /**
+  Whether a MIDI keyboard's sustain pedal is down.
+  */
+  private pedalDown = false
+  /**
+  How far up the mod wheel is, 0 to 1.
+  */
+  private modWheel = 0
   private readonly onStateChange: ((state: SynthState) => void) | undefined
   /**
   What tSynth says: notices that fade, and problems that stay until Esc.
@@ -279,7 +314,8 @@ export class SynthMachine {
       notes.push(...key.notes)
     }
 
-    return notes.toSorted((a, b) => a - b)
+    // The same note can be held on both keyboards.
+    return [...new Set(notes)].toSorted((a, b) => a - b)
   }
 
   /**
@@ -349,63 +385,90 @@ export class SynthMachine {
       return root !== undefined
     }
 
-    const shape = this.chordShape
-    const notes = shape ? chordNotes(root, shape) : [root]
-    const velocity = loud ? LOUD_VELOCITY : PLAIN_VELOCITY
-    const key: HeldKey = { notes, handles: [], loud }
-    this.held.set(char, key)
-    // A key pressed ends a held arpeggio's one pass.
-    this.latchedFrom = undefined
-    if (this.engine.arpeggiating) {
-      this.engine.arpVelocity = velocity / 127
-      for (const note of notes) {
-        this.engine.arp.press(note)
-      }
-    } else {
-      const frame = this.output.playFrame()
-      for (const note of notes) {
-        this.engine.noteOn(note, velocity / 127, frame)
-        key.handles.push(
-          this.muted ? undefined : this.looper.noteStart(note, velocity)
-        )
-      }
-    }
-
-    this.changed()
+    this.press(char, root, loud ? LOUD_VELOCITY : PLAIN_VELOCITY)
     return true
   }
 
   keyUp(char: string): void {
-    const key = this.held.get(char)
-    if (!key) {
-      return
-    }
-
-    this.held.delete(char)
-    if (this.engine.arpeggiating) {
-      for (const note of key.notes) {
-        this.engine.arp.release(note)
-      }
-    } else {
-      const frame = this.output.playFrame()
-      for (const [index, note] of key.notes.entries()) {
-        this.engine.noteOff(note, frame)
-        this.looper.noteEnd(key.handles[index])
-      }
-    }
-
-    this.changed()
+    this.release(char)
   }
 
   /**
-  Let go of every key, as if they had all come up.
+  What a MIDI keyboard does. Its notes play as the letters do, chord shape,
+  arpeggiator and loop included, but at their own pitch, whatever octave the
+  letters are on, and as hard as they are struck. Its sustain pedal holds
+  its own notes, and its mod wheel adds vibrato. Drum pads play nothing.
+  */
+  hearMidi(event: MidiInputEvent): void {
+    switch (event.type) {
+      case 'noteOn': {
+        if (event.channel === DRUM_CHANNEL) {
+          break
+        }
+
+        // As any key does, it forgets a "press again" question.
+        this.hearKey(undefined)
+        // Struck again while the pedal holds it: it starts afresh.
+        this.release(event.key)
+        this.press(event.key, event.note, event.velocity)
+        break
+      }
+
+      case 'noteOff': {
+        const key = this.held.get(event.key)
+        if (key !== undefined && this.pedalDown) {
+          key.pedalled = true
+        } else {
+          this.release(event.key)
+        }
+
+        break
+      }
+
+      case 'pedal': {
+        this.pedalDown = event.down
+        if (!event.down) {
+          this.releasePedalled()
+        }
+
+        break
+      }
+
+      case 'control': {
+        if (event.controller === MOD_WHEEL) {
+          this.setModWheel(event.value / 127)
+        }
+
+        break
+      }
+
+      // The synth has no pitch bend.
+      case 'pitchBend': {
+        break
+      }
+    }
+  }
+
+  /**
+  Let go of every key, as if they had all come up, and of a MIDI keyboard's
+  pedal and mod wheel.
   */
   releaseKeys(): void {
-    // Each keyUp deletes the key it lets go of, which a map's iterator
+    this.pedalDown = false
+    this.setModWheel(0)
+    // Each release deletes the key it lets go of, which a map's iterator
     // allows.
-    for (const char of this.held.keys()) {
-      this.keyUp(char)
+    for (const id of this.held.keys()) {
+      this.release(id)
     }
+  }
+
+  /**
+  A MIDI device was unplugged. Its notes and pedal are let go of by their
+  own events, but nothing says where its mod wheel went.
+  */
+  midiGone(): void {
+    this.setModWheel(0)
   }
 
   octave(steps: number): void {
@@ -447,11 +510,14 @@ export class SynthMachine {
     // Keys held now carry over: their notes move to the arpeggiator, or
     // back to playing straight.
     const keys = new Map(this.held)
-    this.releaseKeys()
+    for (const id of keys.keys()) {
+      this.release(id)
+    }
+
     this.engine.setArp(arpOn)
     this.update({ arpOn })
-    for (const [char, key] of keys) {
-      this.keyDown(char, key.loud)
+    for (const [id, { root, velocity, pedalled }] of keys) {
+      this.press(id, root, velocity, pedalled)
     }
 
     this.say(
@@ -851,8 +917,110 @@ export class SynthMachine {
     this.confirm.dispose()
   }
 
+  /**
+  Start the note `root`, or the chord on it, for the key `id`.
+  */
+  private press(
+    id: string,
+    root: number,
+    velocity: number,
+    pedalled = false
+  ): void {
+    const shape = this.chordShape
+    const notes = shape ? chordNotes(root, shape) : [root]
+    const key: HeldKey = { root, velocity, notes, handles: [], pedalled }
+    this.held.set(id, key)
+    // A key pressed ends a held arpeggio's one pass.
+    this.latchedFrom = undefined
+    if (this.engine.arpeggiating) {
+      this.engine.arpVelocity = velocity / 127
+      for (const note of notes) {
+        this.engine.arp.press(note)
+      }
+    } else {
+      const frame = this.output.playFrame()
+      key.frame = frame
+      for (const note of notes) {
+        this.engine.noteOn(note, velocity / 127, frame)
+        key.handles.push(
+          this.muted ? undefined : this.looper.noteStart(note, velocity)
+        )
+      }
+    }
+
+    this.changed()
+  }
+
+  /**
+  End what the key `id` started, if it is held.
+  */
+  private release(id: string): void {
+    const key = this.held.get(id)
+    if (!key) {
+      return
+    }
+
+    this.held.delete(id)
+    if (this.engine.arpeggiating) {
+      // The arpeggiator has each note once, however many keys hold it.
+      const others = new Set<number>()
+      for (const { notes } of this.held.values()) {
+        for (const note of notes) {
+          others.add(note)
+        }
+      }
+
+      for (const note of key.notes) {
+        if (!others.has(note)) {
+          this.engine.arp.release(note)
+        }
+      }
+    } else {
+      // Events that waited together can come on one frame, where the engine
+      // takes ends before starts: a note ends after it starts, or it hangs.
+      const frame = Math.max(this.output.playFrame(), (key.frame ?? -1) + 1)
+      for (const [index, note] of key.notes.entries()) {
+        this.engine.noteOff(note, frame)
+        this.looper.noteEnd(key.handles[index])
+      }
+    }
+
+    this.changed()
+  }
+
+  /**
+  The pedal came up: end the notes only it was holding.
+  */
+  private releasePedalled(): void {
+    for (const [id, { pedalled }] of this.held) {
+      if (pedalled) {
+        this.release(id)
+      }
+    }
+  }
+
+  private setModWheel(value: number): void {
+    if (value === this.modWheel) {
+      return
+    }
+
+    this.modWheel = value
+    this.playPatch(this.patch)
+  }
+
+  /**
+  Give the engine `patch`, with the mod wheel's vibrato on top where it is
+  deeper than the patch's own. The patch itself, shown and saved, stays as
+  it is.
+  */
+  private playPatch(patch: Patch): void {
+    const lfoPitch = Math.max(patch.lfoPitch, this.modWheel * MOD_WHEEL_DEPTH)
+    this.engine.patch =
+      lfoPitch === patch.lfoPitch ? patch : { ...patch, lfoPitch }
+  }
+
   private setPatch(patch: Patch, source: PatchSource | undefined): void {
-    this.engine.patch = patch
+    this.playPatch(patch)
     this.update({ patch, source })
   }
 

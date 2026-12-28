@@ -31,6 +31,7 @@ import {
 } from '@gfargo/tsoundkit/export-file'
 import { PATCHES, type Patch } from '@gfargo/tsoundkit/patches'
 import { commandProblem } from '@gfargo/tsoundkit/players'
+import { openMidiInput } from '@gfargo/tsoundkit/midi-input'
 import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
 import {
   DEFAULT_UNDO_STEPS,
@@ -67,6 +68,7 @@ import { SynthMachine } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
 import {
   defaultSettingsPath,
+  midiProblem,
   readSettings,
   startOptions,
   tempoProblem,
@@ -113,6 +115,9 @@ const helpText = (): string =>
     --undo           Notes ${firstKey('takeBackNote')} can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
     --sync           Play in time with tPiano, tDrums, tBass or tBand
                      running with --sync in another terminal
+    --midi           Which MIDI keyboards play it: auto (default: every one
+                     plugged in, now or later), off, or part of a device's
+                     name, such as --midi keystep
     --no-fx          Don't send to tFx (sends only while tFx is running)
     --fresh          Start without the loop kept from last time; it stays
                      kept until you record a new one
@@ -126,6 +131,11 @@ const helpText = (): string =>
     brings it back. Shift+1 to Shift+4 keep it on a number key; the patch you
     play, your kept patches and the arpeggiator are saved as you go in
     ${stateFile}
+
+  MIDI keyboards
+    A MIDI keyboard plays every note it has, as hard as you strike it,
+    through the chord shape, the arpeggiator and into the loop. Its sustain
+    pedal holds its notes and its mod wheel adds vibrato.
 
   Your loop
     ${firstKey('record')} records from your first note. ${firstKey('record')} again closes the loop and
@@ -141,7 +151,7 @@ ${soundHelpText('tSynth')}
 ${settingsHelpText({
   boundKeys: true,
   file: defaultSettingsPath(),
-  flags: ['output', 'stream', 'latency', 'undo', 'tempo'],
+  flags: ['output', 'stream', 'latency', 'undo', 'tempo', 'midi'],
   keysExample: { action: 'record', key: 'n' },
   more: '"exportFolder" sets where the export key and tsynth export (with no file named) save.',
 })}
@@ -201,7 +211,8 @@ const flagProblem =
   tempoProblem(cli.flags.tempo) ??
   latencyProblem(cli.flags.latency) ??
   outputNameProblem(cli.flags.output) ??
-  commandProblem('--stream', cli.flags.stream)
+  commandProblem('--stream', cli.flags.stream) ??
+  midiProblem(cli.flags.midi)
 if (flagProblem !== undefined) {
   fail(flagProblem)
 }
@@ -364,6 +375,7 @@ const options = startOptions(settings, {
   latency: cli.flags.latency,
   undo: cli.flags.undo,
   tempo: cli.flags.tempo,
+  midi: cli.flags.midi,
 })
 
 // Only one tSynth keeps the loop at a time, so two don't write over each
@@ -384,7 +396,7 @@ if (kept.problem !== undefined) {
 }
 
 const engine = new SynthEngine(SAMPLE_RATE, state.patch, state.arp)
-const [{ output, problems: soundProblems }, link] = await Promise.all([
+const [{ output, problems: soundProblems }, link, midi] = await Promise.all([
   // Plays the same sound; also sends a copy to tFx while it's running.
   openOutput(engine, {
     fx: cli.flags.fx && { app: 'tsynth' },
@@ -402,7 +414,14 @@ const [{ output, problems: soundProblems }, link] = await Promise.all([
         return undefined
       })
     : undefined,
+  // Those plugged in later play too. Where MIDI can't load, tSynth runs
+  // without it, and says so only when a device was asked for.
+  openMidiInput({ want: options.midi }),
 ])
+if (midi.problem !== undefined) {
+  problems.push({ text: midi.problem, id: 'midi' })
+}
+
 if (output.kind !== 'stream' && soundProblems.length > 0) {
   problems.push({ text: `Sound: ${soundProblems.join('; ')}`, id: 'sound' })
 }
@@ -548,6 +567,7 @@ const app = renderApp(
   <App
     machine={machine}
     syncText={sync === undefined ? undefined : (room) => sync.status(room)}
+    midi={midi.input}
     fx={output.fxSend}
     sound={soundState}
     onExport={onExport}
@@ -555,6 +575,8 @@ const app = renderApp(
 )
 
 const shutDown = (): boolean => {
+  // An open device would keep the process alive.
+  midi.input?.close()
   sync?.close()
   loopKeeper?.close()
   machine.dispose()
