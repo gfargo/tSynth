@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/gfargo/tSynth/compare/v0.12.4...v0.13.0) (2026-12-28)
+
+
+### 🌟 New Features
+
+* play from a MIDI keyboard, with --midi and a midi setting ([#48](https://github.com/gfargo/tSynth/issues/48)) ([acd67dd](https://github.com/gfargo/tSynth/commit/acd67ddcba879146e1f251c8519ce6fe65ffea26))
+
 ## [0.12.4](https://github.com/gfargo/tSynth/compare/v0.12.3...v0.12.4) (2026-12-21)
 
 
