@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/gfargo/tSynth/compare/v0.15.0...v0.16.0) (2026-12-29)
+
+
+### 🌟 New Features
+
+* transport buttons, a pitch wheel and switching apps in a jam ([#56](https://github.com/gfargo/tSynth/issues/56)) ([65672f8](https://github.com/gfargo/tSynth/commit/65672f8bfbe302469b218814b21bf26e51e32637))
+
 ## [0.15.0](https://github.com/gfargo/tSynth/compare/v0.14.1...v0.15.0) (2026-12-28)
 
 
