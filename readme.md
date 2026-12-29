@@ -118,6 +118,8 @@ Plug in a MIDI keyboard, before or after you start tSynth, and play: the header 
 
 In a jam started by [tMusic](https://github.com/gfargo/tMusic) one controller plays every app in turn: Device Select and Device Lock pick which, or the track buttons on one without those, and the header says `midi: on tbass` while it plays another. Stop twice stops them all. To do the same by hand, start each app with `--sync --midi auto:active`.
 
+With recording off, whatever you play goes over the loop, on a patch that plays one note at a time too: your notes have a voice of their own. While recording they share the loop's voice, to sound as they will once they're in it.
+
 On a Launchkey MK3 the other buttons work inside the app. Up and Down go through the patches.
 
 On a Novation Launchkey MK3, the screen names the patch and says when the loop plays or records. The keyboard goes back to normal when the app quits. To leave it alone, such as for a DAW, run `tmusic lights off`, or put `{"midiLights": false}` in the `settings.json` of the `tsoundkit` config folder, beside tSynth's own.

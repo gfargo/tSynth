@@ -102,3 +102,59 @@ test('a click is heard where it is scheduled', (t) => {
   t.true(output.heard.slice(0, 800).every((sample) => sample === 0))
   t.true(output.peak(800) > 0)
 })
+
+const MONO = PATCHES.find((patch) => patch.voiceMode === 'mono')!
+
+/**
+One long loop note, with a key over it or not.
+*/
+const loopWithKey = ({ loop = true, key = true, recording = false }) => {
+  const engine = new SynthEngine(RATE, MONO)
+  engine.recording = () => recording
+  if (loop) {
+    engine.scheduleNote(48, 0, RATE, 100)
+  }
+
+  if (key) {
+    engine.noteOn(67, 0.8, 500)
+    engine.noteOff(67, 4500)
+  }
+
+  return { engine, audio: engine.render(RATE / 2) }
+}
+
+test('a solo on a one-voice patch plays over the loop, which sounds the same', (t) => {
+  const both = loopWithKey({}).audio
+  const loop = loopWithKey({ key: false }).audio
+  const key = loopWithKey({ loop: false }).audio
+  t.true(key.some((value) => Math.abs(value) > 0.01))
+  let furthest = 0
+  for (const [index, value] of both.entries()) {
+    furthest = Math.max(furthest, Math.abs(value - loop[index]! - key[index]!))
+  }
+
+  // The solo's LFO starts with its first note, so allow for its sway.
+  t.true(furthest < 0.05, String(furthest))
+})
+
+test('while recording, a key shares the one voice with the loop', (t) => {
+  const { engine } = loopWithKey({ recording: true })
+  t.is(engine.solo.sounding, 0)
+})
+
+test('a key ends its note after recording starts under it, and the loop goes on', (t) => {
+  const engine = new SynthEngine(RATE, MONO)
+  let recording = false
+  engine.recording = () => recording
+  engine.scheduleNote(48, 0, RATE * 4, 100)
+  engine.noteOn(48, 0.8, 0)
+  engine.render(1000)
+  t.deepEqual(engine.solo.held, [48])
+  recording = true
+  engine.noteOff(48, engine.frame)
+  engine.render(1000)
+  t.deepEqual(engine.solo.held, [])
+  t.deepEqual(engine.synth.held, [48])
+  engine.silence()
+  t.deepEqual(engine.notes, [])
+})
