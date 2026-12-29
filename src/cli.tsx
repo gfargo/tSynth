@@ -65,6 +65,7 @@ import {
 } from './export.js'
 import { FLAGS, LAUNCH } from './flags.js'
 import { APP_KEYS, KEYS, keysFor } from './keys.js'
+import { controllerShow } from './lights.js'
 import { SynthMachine } from './machine.js'
 import { MIDI_PARTS } from './midi.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
@@ -122,7 +123,7 @@ const helpText = (): string =>
                      name, such as --midi keystep; and which parts of it,
                      such as auto:keys or keystep:keys+knobs. In a jam,
                      auto:active plays it only while it's the app picked
-                     with the track buttons
+                     with the device or track buttons
     --no-fx          Don't send to tFx (sends only while tFx is running)
     --fresh          Start without the loop kept from last time; it stays
                      kept until you record a new one
@@ -519,6 +520,20 @@ const leaveJam = followJam({
     machine.setPlaying(app, active)
   },
 })
+
+// Its screen says what the synth is doing.
+const showOnController = () => {
+  midi.input?.show(
+    controllerShow({
+      loop: machine.looper.state,
+      muted: machine.muted,
+      patch: machine.patch.name,
+    })
+  )
+}
+
+showOnController()
+machine.listen(showOnController)
 
 output.onProblem = (message) => {
   machine.problem(message, 'sound')

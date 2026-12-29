@@ -455,6 +455,8 @@ test("a Launchkey's buttons work the loop and the patch", (t) => {
   const [play, stop, record, loop] = [115, 116, 117, 118]
   press(loop)
   t.regex(machine.message!, /No loop yet/v)
+  press(103)
+  t.regex(machine.message!, /one loop/v)
   press(record)
   t.is(looper.state, 'armed')
   press(loop)
