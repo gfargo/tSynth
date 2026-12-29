@@ -557,6 +557,12 @@ export class SynthMachine {
         this.nextPatch(1)
         break
       }
+
+      case 'previousTrack':
+      case 'nextTrack': {
+        this.say('tSynth has one loop: Up and Down change the patch')
+        break
+      }
     }
   }
 
