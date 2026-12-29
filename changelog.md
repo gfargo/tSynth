@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.1](https://github.com/gfargo/tSynth/compare/v0.16.0...v0.16.1) (2026-12-29)
+
+
+### 🐞 Bug Fixes
+
+* say what a take is waiting for when Loop is pressed ([#58](https://github.com/gfargo/tSynth/issues/58)) ([0186303](https://github.com/gfargo/tSynth/commit/018630363e5ef1f58f6580295d754110becbd449))
+
 ## [0.16.0](https://github.com/gfargo/tSynth/compare/v0.15.0...v0.16.0) (2026-12-29)
 
 
