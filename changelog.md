@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.1](https://github.com/gfargo/tSynth/compare/v0.17.0...v0.17.1) (2026-12-29)
+
+
+### 🐞 Bug Fixes
+
+* keep the loop playing under a solo on one-voice patchs ([#62](https://github.com/gfargo/tSynth/issues/62)) ([a59319c](https://github.com/gfargo/tSynth/commit/a59319c6290fc5c542a4334a4b823032627a2565))
+
 ## [0.17.0](https://github.com/gfargo/tSynth/compare/v0.16.1...v0.17.0) (2026-12-29)
 
 
