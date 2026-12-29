@@ -138,6 +138,18 @@ export class SynthEngine implements LoopEngine {
     this.synth.patch = patch
   }
 
+  /**
+  Where the pitch wheel is, in semitones. It bends what is played, not the
+  loop.
+  */
+  get bend(): number {
+    return this.synth.bend
+  }
+
+  set bend(semitones: number) {
+    this.synth.bend = semitones
+  }
+
   get arpeggiating(): boolean {
     return this.arpOn
   }
@@ -199,7 +211,7 @@ export class SynthEngine implements LoopEngine {
       midi,
       run: () => {
         this.hold(midi, source)
-        this.synth.noteOn(midi, velocity)
+        this.synth.noteOn(midi, velocity, { bends: source !== 'loop' })
       },
     })
   }

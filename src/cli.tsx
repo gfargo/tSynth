@@ -31,6 +31,7 @@ import {
 } from '@gfargo/tsoundkit/export-file'
 import { PATCHES, type Patch } from '@gfargo/tsoundkit/patches'
 import { commandProblem } from '@gfargo/tsoundkit/players'
+import { followJam } from '@gfargo/tsoundkit/jam'
 import { openMidiInput } from '@gfargo/tsoundkit/midi-input'
 import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
 import {
@@ -80,7 +81,7 @@ import {
   loadState,
   serializeState,
 } from './state.js'
-import { joinOthers, streamClock, SynthSync } from './sync.js'
+import { joinOthers, streamClock, SYNC_APP, SynthSync } from './sync.js'
 import App from './ui/app.js'
 import { helpSections } from './ui/help.js'
 
@@ -501,6 +502,22 @@ const sync =
         },
       })
 
+// The controller's buttons, and in a jam whose turn it is to be played.
+const leaveJam = followJam({
+  app: SYNC_APP,
+  input: midi.input,
+  link: link?.jam,
+  button(button) {
+    machine.pressButton(button)
+  },
+  stop() {
+    machine.stop()
+  },
+  changed({ active, app }) {
+    machine.setPlaying(app, active)
+  },
+})
+
 output.onProblem = (message) => {
   machine.problem(message, 'sound')
 }
@@ -580,6 +597,7 @@ const app = renderApp(
 )
 
 const shutDown = (): boolean => {
+  leaveJam()
   // An open device would keep the process alive.
   midi.input?.close()
   sync?.close()
