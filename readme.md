@@ -146,7 +146,7 @@ Press `?` at any time for the full list of keys. tSynth needs at least 40×18; a
 --latency        Output latency in seconds, to line up recorded notes
 --undo           Notes Backspace can take back, 0-1000 (default 50)
 --sync           Play in time with tPiano, tDrums, tBass or tBand running with --sync in another terminal
---midi           Which MIDI keyboards play it: auto (default), off or part of a device's name, and parts of it, such as auto:keys
+--midi           Which MIDI keyboards play it: auto (default), off or part of a device's name, and parts of it, such as auto:keys; auto:active plays it only while it's the app picked in a jam
 --no-fx          Don't send to tFx (sends only while tFx is running)
 --fresh          Start without the loop kept from last time
 --loops          With export: how many times to play the loop, 1-64 (default 1)

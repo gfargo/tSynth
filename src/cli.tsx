@@ -120,7 +120,9 @@ const helpText = (): string =>
     --midi           Which MIDI keyboards play it: auto (default: every one
                      plugged in, now or later), off, or part of a device's
                      name, such as --midi keystep; and which parts of it,
-                     such as auto:keys or keystep:keys+knobs
+                     such as auto:keys or keystep:keys+knobs. In a jam,
+                     auto:active plays it only while it's the app picked
+                     with the track buttons
     --no-fx          Don't send to tFx (sends only while tFx is running)
     --fresh          Start without the loop kept from last time; it stays
                      kept until you record a new one
