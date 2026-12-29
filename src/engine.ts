@@ -29,6 +29,64 @@ type Event = {
   midi?: number
 }
 
+/**
+Which notes one synth holds, and who holds them.
+*/
+class NoteHolds {
+  /**
+  How many sources hold each note.
+  */
+  private readonly total = new Map<number, number>()
+  private readonly bySource: Record<NoteSource, Map<number, number>> = {
+    key: new Map(),
+    loop: new Map(),
+    arp: new Map(),
+  }
+
+  of(source: NoteSource): ReadonlyMap<number, number> {
+    return this.bySource[source]
+  }
+
+  hold(midi: number, source: NoteSource): void {
+    this.total.set(midi, (this.total.get(midi) ?? 0) + 1)
+    const holds = this.bySource[source]
+    holds.set(midi, (holds.get(midi) ?? 0) + 1)
+  }
+
+  /**
+  Returns whether that was the last hold on the note, so that it ends.
+  */
+  letGo(midi: number, source: NoteSource): boolean {
+    const holds = this.bySource[source]
+    const mine = holds.get(midi) ?? 0
+    if (mine === 0) {
+      return false
+    }
+
+    if (mine === 1) {
+      holds.delete(midi)
+    } else {
+      holds.set(midi, mine - 1)
+    }
+
+    const left = (this.total.get(midi) ?? 1) - 1
+    if (left > 0) {
+      this.total.set(midi, left)
+      return false
+    }
+
+    this.total.delete(midi)
+    return true
+  }
+
+  clear(): void {
+    this.total.clear()
+    for (const holds of Object.values(this.bySource)) {
+      holds.clear()
+    }
+  }
+}
+
 type Click = { sound: Float32Array; at: number }
 
 /**
@@ -77,6 +135,16 @@ export class SynthEngine implements LoopEngine {
   */
   frame = 0
   readonly synth: PolySynth
+  /**
+  What is played with a patch of one voice, so a solo sounds over the loop
+  rather than in place of it. Other patches have voices enough in `synth`.
+  */
+  readonly solo: PolySynth
+  /**
+  Whether what is played goes into the loop now. It shares the loop's one
+  voice then, to sound as it will once it's in there.
+  */
+  recording: (() => boolean) | undefined
   readonly arp: Arpeggiator
   onBlock: ((from: number, to: number) => void) | undefined
   /**
@@ -106,15 +174,8 @@ export class SynthEngine implements LoopEngine {
   private readonly events: Event[] = []
   private readonly clicks: Click[] = []
   private readonly clickSounds: { high: Float32Array; low: Float32Array }
-  /**
-  How many sources hold each note.
-  */
-  private readonly holds = new Map<number, number>()
-  private readonly sourceHolds: Record<NoteSource, Map<number, number>> = {
-    key: new Map(),
-    loop: new Map(),
-    arp: new Map(),
-  }
+  private readonly holds = new NoteHolds()
+  private readonly soloHolds = new NoteHolds()
 
   private left = new Float32Array(0)
   private right = new Float32Array(0)
@@ -126,6 +187,7 @@ export class SynthEngine implements LoopEngine {
     { voices = 8 }: { voices?: number } = {}
   ) {
     this.synth = new PolySynth(sampleRate, patch, { voices })
+    this.solo = new PolySynth(sampleRate, patch, { voices })
     this.arp = new Arpeggiator(arp)
     this.clickSounds = clickSounds(sampleRate, { level: CLICK_LEVEL })
   }
@@ -136,6 +198,16 @@ export class SynthEngine implements LoopEngine {
 
   set patch(patch: Patch) {
     this.synth.patch = patch
+    this.solo.patch = patch
+  }
+
+  /**
+  The notes sounding now, low to high, held or ringing out.
+  */
+  get notes(): number[] {
+    return [...new Set([...this.synth.notes, ...this.solo.notes])].toSorted(
+      (a, b) => a - b
+    )
   }
 
   /**
@@ -148,6 +220,7 @@ export class SynthEngine implements LoopEngine {
 
   set bend(semitones: number) {
     this.synth.bend = semitones
+    this.solo.bend = semitones
   }
 
   get arpeggiating(): boolean {
@@ -210,8 +283,14 @@ export class SynthEngine implements LoopEngine {
       source,
       midi,
       run: () => {
-        this.hold(midi, source)
-        this.synth.noteOn(midi, velocity, { bends: source !== 'loop' })
+        const bends = source !== 'loop'
+        if (bends && this.synth.mono && this.recording?.() !== true) {
+          this.soloHolds.hold(midi, source)
+          this.solo.noteOn(midi, velocity, { bends })
+        } else {
+          this.holds.hold(midi, source)
+          this.synth.noteOn(midi, velocity, { bends })
+        }
       },
     })
   }
@@ -249,7 +328,7 @@ export class SynthEngine implements LoopEngine {
   silenceLoopNote(midi: number): void {
     // The loop's waiting notes of this pitch go; whatever it holds now ends.
     this.dropEvents((event) => event.source === 'loop' && event.midi === midi)
-    const count = this.sourceHolds.loop.get(midi) ?? 0
+    const count = this.holds.of('loop').get(midi) ?? 0
     for (let index = 0; index < count; index++) {
       this.letGo(midi, 'loop')
     }
@@ -264,12 +343,10 @@ export class SynthEngine implements LoopEngine {
     this.clicks.length = 0
     this.arp.clear()
     this.nextStep = undefined
-    for (const holds of Object.values(this.sourceHolds)) {
-      holds.clear()
-    }
-
     this.holds.clear()
+    this.soloHolds.clear()
     this.synth.silence()
+    this.solo.silence()
   }
 
   /**
@@ -301,7 +378,7 @@ export class SynthEngine implements LoopEngine {
       // Anything late plays now.
       const at = Math.max(cursor, event.frame)
       if (at > cursor) {
-        this.synth.render(left, right, cursor - from, at - cursor)
+        this.renderSynths(cursor - from, at - cursor)
         cursor = at
       }
 
@@ -309,7 +386,7 @@ export class SynthEngine implements LoopEngine {
     }
 
     if (cursor < to) {
-      this.synth.render(left, right, cursor - from, to - cursor)
+      this.renderSynths(cursor - from, to - cursor)
     }
 
     this.mixClicks(from, to)
@@ -335,6 +412,13 @@ export class SynthEngine implements LoopEngine {
       (arpRateBeats(this.arp.settings.rate) * 60 * this.sampleRate) /
       this.arpClock.tempo()
     )
+  }
+
+  private renderSynths(offset: number, count: number): void {
+    this.synth.render(this.left, this.right, offset, count)
+    if (this.solo.sounding > 0) {
+      this.solo.render(this.left, this.right, offset, count)
+    }
   }
 
   private stepArp(from: number, to: number): void {
@@ -416,33 +500,21 @@ export class SynthEngine implements LoopEngine {
     this.events.push(...kept)
   }
 
-  private hold(midi: number, source: NoteSource): void {
-    this.holds.set(midi, (this.holds.get(midi) ?? 0) + 1)
-    const holds = this.sourceHolds[source]
-    holds.set(midi, (holds.get(midi) ?? 0) + 1)
-  }
-
+  /**
+  Let go of a note on whichever synth `source` holds it.
+  */
   private letGo(midi: number, source: NoteSource): void {
-    const holds = this.sourceHolds[source]
-    const mine = holds.get(midi) ?? 0
-    if (mine === 0) {
+    if (this.soloHolds.of(source).has(midi)) {
+      if (this.soloHolds.letGo(midi, source)) {
+        this.solo.noteOff(midi)
+      }
+
       return
     }
 
-    if (mine === 1) {
-      holds.delete(midi)
-    } else {
-      holds.set(midi, mine - 1)
+    if (this.holds.letGo(midi, source)) {
+      this.synth.noteOff(midi)
     }
-
-    const total = (this.holds.get(midi) ?? 1) - 1
-    if (total > 0) {
-      this.holds.set(midi, total)
-      return
-    }
-
-    this.holds.delete(midi)
-    this.synth.noteOff(midi)
   }
 
   /**
@@ -451,7 +523,7 @@ export class SynthEngine implements LoopEngine {
   */
   private releaseSource(source: NoteSource, frame?: number): void {
     this.dropEvents((event) => event.source === source)
-    const holds = [...this.sourceHolds[source]]
+    const holds = [...this.holds.of(source), ...this.soloHolds.of(source)]
     for (const [midi, count] of holds) {
       for (let index = 0; index < count; index++) {
         if (frame === undefined) {

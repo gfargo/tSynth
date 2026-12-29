@@ -241,6 +241,7 @@ export class SynthMachine {
       return false
     }
 
+    engine.recording = () => looper.recordingNow
     this.stopListening = looper.listen(() => {
       if (looper.running !== isRunning(this.lastLooperState)) {
         // Starting or stopping the loop moves the arpeggiator onto its grid.
@@ -295,7 +296,7 @@ export class SynthMachine {
   The notes sounding now, low to high.
   */
   get sounding(): number[] {
-    return this.engine.synth.notes
+    return this.engine.notes
   }
 
   /**
