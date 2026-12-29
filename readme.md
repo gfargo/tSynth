@@ -118,6 +118,8 @@ Plug in a MIDI keyboard, before or after you start tSynth, and play: the header 
 
 In a jam started by [tMusic](https://github.com/gfargo/tMusic) one controller plays every app in turn: its track buttons pick which, and the header says `midi: on tbass` while it plays another. Stop twice stops them all. To do the same by hand, start each app with `--sync --midi auto:active`.
 
+On a Novation Launchkey MK3, the screen names the patch and says when the loop plays or records. The keyboard goes back to normal when the app quits. To leave it alone, such as for a DAW, run `tmusic lights off`, or put `{"midiLights": false}` in the `settings.json` of the `tsoundkit` config folder, beside tSynth's own.
+
 `Esc` and `Ctrl+Z` let go of its notes and pedal too, and pulling the device out ends them. Every note ends when you let go of its key, even in a terminal that doesn't report key releases.
 
 tSynth listens to every MIDI device unless you choose: `--midi keystep` listens only to devices with that in their name, and `--midi off` to none. After a colon you can pick parts of the device, from `keys`, `pads`, `knobs`, `faders` and `buttons`: `--midi auto:keys` leaves the knobs alone, and `--midi auto:keys+pads+knobs` plays the pads as notes too. Keep the choice as `midi` in the [settings file](#settings). If a device by that name isn't there, tSynth says which ones are, and connects once it's plugged in.

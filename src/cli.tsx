@@ -65,6 +65,7 @@ import {
 } from './export.js'
 import { FLAGS, LAUNCH } from './flags.js'
 import { APP_KEYS, KEYS, keysFor } from './keys.js'
+import { controllerShow } from './lights.js'
 import { SynthMachine } from './machine.js'
 import { MIDI_PARTS } from './midi.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
@@ -519,6 +520,20 @@ const leaveJam = followJam({
     machine.setPlaying(app, active)
   },
 })
+
+// Its screen says what the synth is doing.
+const showOnController = () => {
+  midi.input?.show(
+    controllerShow({
+      loop: machine.looper.state,
+      muted: machine.muted,
+      patch: machine.patch.name,
+    })
+  )
+}
+
+showOnController()
+machine.listen(showOnController)
 
 output.onProblem = (message) => {
   machine.problem(message, 'sound')
