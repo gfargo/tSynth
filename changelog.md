@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/gfargo/tSynth/compare/v0.16.1...v0.17.0) (2026-12-29)
+
+
+### 🌟 New Features
+
+* show what tSynth is doing on a Launchkey MK3, and use its track buttons ([#60](https://github.com/gfargo/tSynth/issues/60)) ([2554c71](https://github.com/gfargo/tSynth/commit/2554c71307957c4705fd32970f60928e795957df))
+
 ## [0.16.1](https://github.com/gfargo/tSynth/compare/v0.16.0...v0.16.1) (2026-12-29)
 
 
