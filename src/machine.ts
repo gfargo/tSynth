@@ -18,13 +18,14 @@ import {
   type ConfirmTwiceOptions,
 } from '@gfargo/tsoundkit/confirm'
 import { noteName } from '@gfargo/tsoundkit/instrument'
+import type { JamButton } from '@gfargo/tsoundkit/jam'
 import type { KeyEventType } from '@gfargo/tsoundkit/key-tracker'
 import { MessageBoard } from '@gfargo/tsoundkit/messages'
 import type { MidiInputEvent } from '@gfargo/tsoundkit/midi-input'
 import { clearedMessage, unclearedMessage } from '@gfargo/tsoundkit/undo'
 import { actionKeyLabel } from '@gfargo/tsoundkit/keymap'
 import { KEYS, midiForKey } from './keys.js'
-import { knobTurn, type KnobTurn } from './midi.js'
+import { BEND_RANGE, knobTurn, type KnobTurn } from './midi.js'
 import type { SynthEngine } from './engine.js'
 import { sectionRows, SECTIONS, nudgeRow, type Section } from './panel.js'
 import {
@@ -148,6 +149,10 @@ export class SynthMachine {
   How far up the mod wheel is, 0 to 1.
   */
   private modWheel = 0
+  /**
+  The other app in the jam that the MIDI controller plays now, if one does.
+  */
+  playing: string | undefined
   private readonly onStateChange: ((state: SynthState) => void) | undefined
   /**
   What tSynth says: notices that fade, and problems that stay until Esc.
@@ -400,7 +405,8 @@ export class SynthMachine {
   What a MIDI keyboard does. Its notes play as the letters do, chord shape,
   arpeggiator and loop included, but at their own pitch, whatever octave the
   letters are on, and as hard as they are struck. Its sustain pedal holds
-  its own notes, its mod wheel adds vibrato, and its knobs turn the patch.
+  its own notes, its pitch wheel bends, its mod wheel adds vibrato, and its
+  knobs turn the patch. Its buttons go to `pressButton`.
   */
   hearMidi(event: MidiInputEvent): void {
     switch (event.type) {
@@ -447,8 +453,8 @@ export class SynthMachine {
         break
       }
 
-      // The synth has no pitch bend.
       case 'pitchBend': {
+        this.engine.bend = event.value * BEND_RANGE
         break
       }
     }
@@ -456,10 +462,11 @@ export class SynthMachine {
 
   /**
   Let go of every key, as if they had all come up, and of a MIDI keyboard's
-  pedal and mod wheel.
+  pedal and wheels.
   */
   releaseKeys(): void {
     this.pedalDown = false
+    this.engine.bend = 0
     this.setModWheel(0)
     // Each release deletes the key it lets go of, which a map's iterator
     // allows.
@@ -470,10 +477,100 @@ export class SynthMachine {
 
   /**
   A MIDI device was unplugged. Its notes and pedal are let go of by their
-  own events, but nothing says where its mod wheel went.
+  own events, but nothing says where its wheels went.
   */
   midiGone(): void {
+    this.engine.bend = 0
     this.setModWheel(0)
+  }
+
+  /**
+  A button on a MIDI controller: it does what the key for it does, but Play
+  only plays and Stop only stops.
+  */
+  pressButton(button: JamButton): void {
+    this.hearKey(undefined)
+    const { looper } = this
+    switch (button) {
+      case 'play': {
+        if (!looper.running) {
+          looper.play()
+        }
+
+        break
+      }
+
+      case 'stop': {
+        this.stop()
+        break
+      }
+
+      case 'restart': {
+        this.stop()
+        looper.play()
+        break
+      }
+
+      case 'record': {
+        this.record()
+        break
+      }
+
+      case 'loop': {
+        if (!looper.closeTake()) {
+          this.say('No loop yet: Record starts one')
+        }
+
+        break
+      }
+
+      case 'click': {
+        this.toggleClick()
+        break
+      }
+
+      case 'quantize': {
+        this.cycleQuantize()
+        break
+      }
+
+      case 'undo': {
+        this.takeBackLayer()
+        break
+      }
+
+      case 'mute': {
+        this.toggleMute()
+        break
+      }
+
+      case 'previous': {
+        this.nextPatch(-1)
+        break
+      }
+
+      case 'next': {
+        this.nextPatch(1)
+        break
+      }
+    }
+  }
+
+  /**
+  Stop the loop if it runs, keeping what was being recorded.
+  */
+  stop(): void {
+    if (this.looper.running) {
+      this.looper.stopKeepingTake()
+    }
+  }
+
+  /**
+  In a jam, `app` is the one the MIDI controller plays now.
+  */
+  setPlaying(app: string, active: boolean): void {
+    this.playing = active ? undefined : app
+    this.changed()
   }
 
   octave(steps: number): void {
@@ -872,10 +969,7 @@ export class SynthMachine {
   */
   silence(): void {
     this.releaseKeys()
-    if (this.looper.running) {
-      this.looper.stopKeepingTake()
-    }
-
+    this.stop()
     this.engine.silence()
     this.confirm.cancel()
     // Esc also takes down the problems shown; help still lists them.

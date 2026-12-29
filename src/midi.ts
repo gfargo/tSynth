@@ -3,10 +3,15 @@ import { patchParam, type PatchKey } from '@gfargo/tsoundkit/patches'
 
 /**
 The parts of a MIDI controller that play tSynth, unless the `midi` setting
-names others: drum pads would sound as low synth notes, and faders and
-buttons do nothing here.
+names others: drum pads would sound as low synth notes, and faders do
+nothing here.
 */
-export const MIDI_PARTS: readonly MidiGroup[] = ['keys', 'knobs']
+export const MIDI_PARTS: readonly MidiGroup[] = ['keys', 'knobs', 'buttons']
+
+/**
+How far the pitch wheel bends, each way, in semitones: what most synths do.
+*/
+export const BEND_RANGE = 2
 
 /**
 What a known controller's knobs turn, from the left.

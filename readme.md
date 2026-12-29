@@ -18,7 +18,7 @@ Play leads, pads and chords on your keyboard, shape the sound while it plays, an
 - **Fourteen patches** to start from, from pads and strings to acid, wobble and bells, and four number keys to keep your own on
 - **An arpeggiator** with seven modes, six rates, up to four octaves and a hold
 - **One-key chords**: thirteen shapes, from major to ninths, under every note key
-- **MIDI keyboards**: plug one in and play, with its own velocity, sustain pedal, mod wheel and knobs
+- **MIDI keyboards**: plug one in and play, with its own velocity, sustain pedal, wheels, knobs and transport buttons
 - **A looper** that records what you play, closes the loop on your second `Enter` and keeps recording over it in layers
 - **WAV and MIDI export** of your loop, from inside the app or the command line
 - **Plays in time with tDrums, tPiano, tBass, tBand and tFx** with `--sync`
@@ -110,9 +110,13 @@ Plug in a MIDI keyboard, before or after you start tSynth, and play: the header 
 
 - **The sustain pedal** holds the MIDI keyboard's notes after you let go, and keeps them in the arpeggio while it's down. It doesn't hold notes played on letters.
 - **The mod wheel** adds up to a semitone of vibrato, at the speed and shape of the patch's LFO, on top of everything playing. It doesn't change the patch, and isn't recorded.
+- **The pitch wheel** bends what you play, and the arpeggio, up to two semitones each way. The loop stays on pitch, and the bend isn't recorded.
 - **The knobs** change the patch as `←` `→` do, and the message line says what each is set to. On a controller tSynth knows, such as a Launchkey, MPK mini or MiniLab, they are, from the left: cutoff, resonance, filter envelope amount, amp attack, amp release, LFO rate, LFO to filter and volume. On any other, the controller numbers MIDI sets aside for a sound work: 74 is the cutoff, 71 resonance, 73 attack and 72 release. A setting jumps to where the knob is when you turn it.
 - **Drum pads** are left out, so they don't sound as low synth notes. On a device tSynth doesn't know, that means notes on MIDI channel 10; put a keyboard set to it on another channel.
-- Faders, buttons and the pitch wheel do nothing.
+- **The buttons** work the loop on a controller tSynth knows by name, such as a Launchkey: Play, Stop, Record (as `Enter`) and Loop, which closes the take and plays it without recording over it. Where it has them, Click, Quantise and Undo do what `5`, `8` and `Delete` do, up and down change the patch, ▶ (scene launch) plays from the top and Stop Solo Mute mutes.
+- Faders do nothing.
+
+In a jam started by [tMusic](https://github.com/gfargo/tMusic) one controller plays every app in turn: its track buttons pick which, and the header says `midi: on tbass` while it plays another. Stop twice stops them all. To do the same by hand, start each app with `--sync --midi auto:active`.
 
 `Esc` and `Ctrl+Z` let go of its notes and pedal too, and pulling the device out ends them. Every note ends when you let go of its key, even in a terminal that doesn't report key releases.
 
@@ -142,7 +146,7 @@ Press `?` at any time for the full list of keys. tSynth needs at least 40×18; a
 --latency        Output latency in seconds, to line up recorded notes
 --undo           Notes Backspace can take back, 0-1000 (default 50)
 --sync           Play in time with tPiano, tDrums, tBass or tBand running with --sync in another terminal
---midi           Which MIDI keyboards play it: auto (default), off or part of a device's name, and parts of it, such as auto:keys
+--midi           Which MIDI keyboards play it: auto (default), off or part of a device's name, and parts of it, such as auto:keys; auto:active plays it only while it's the app picked in a jam
 --no-fx          Don't send to tFx (sends only while tFx is running)
 --fresh          Start without the loop kept from last time
 --loops          With export: how many times to play the loop, 1-64 (default 1)

@@ -4,6 +4,8 @@ import {
   type MidiInputEvent,
   type MidiInputListener,
 } from '@gfargo/tsoundkit/midi-input'
+import { detectPitch } from '@gfargo/tsoundkit/instrument'
+import { midiButton } from '@gfargo/tsoundkit/jam'
 import { delay, eventually, shows } from '@gfargo/tsoundkit/testing'
 import { renderSized } from '@gfargo/tsoundkit/testing/ink'
 import React from 'react'
@@ -394,6 +396,115 @@ test('the mod wheel adds vibrato without changing the patch', (t) => {
   modWheel(127)
   machine.midiGone()
   t.is(engine.patch.lfoPitch, own)
+  machine.dispose()
+})
+
+test('the pitch wheel bends what is played, not the loop', (t) => {
+  const { machine, engine, output, strike, letGo } = makePlayed()
+  const pitch = () => {
+    output.advance(0.3)
+    const start = output.heard.length
+    output.advance(0.5)
+    return detectPitch(
+      Float32Array.from(output.heard.slice(start)),
+      engine.sampleRate
+    )?.note
+  }
+
+  const bend = (value: number) => {
+    machine.hearMidi({ type: 'pitchBend', device: 'Keys', channel: 0, value })
+  }
+
+  strike(57)
+  t.is(pitch(), 57)
+  bend(1)
+  t.is(pitch(), 59)
+  bend(-1)
+  t.is(pitch(), 55)
+  letGo(57)
+  output.advance(2)
+  engine.noteOn(57, 0.8, engine.frame, 'loop')
+  t.is(pitch(), 57)
+  machine.midiGone()
+  t.is(engine.bend, 0)
+  bend(1)
+  machine.silence()
+  t.is(engine.bend, 0)
+  machine.dispose()
+})
+
+test("a Launchkey's buttons work the loop and the patch", (t) => {
+  const { machine, output, strike, letGo } = makePlayed()
+  const { looper } = machine
+  const press = (controller: number) => {
+    for (const event of heard(LAUNCHKEY, [
+      [0xbf, controller, 127],
+      [0xbf, controller, 0],
+    ])) {
+      const button = midiButton(event)
+      if (
+        button !== undefined &&
+        button !== 'previousApp' &&
+        button !== 'nextApp'
+      ) {
+        machine.pressButton(button)
+      }
+    }
+  }
+
+  const [play, stop, record, loop] = [115, 116, 117, 118]
+  press(loop)
+  t.regex(machine.message!, /No loop yet/v)
+  press(record)
+  t.is(looper.state, 'armed')
+  strike(60)
+  output.advance(0.5)
+  letGo(60)
+  output.advance(1)
+  press(loop)
+  t.is(looper.state, 'playing')
+  t.is(looper.notes().length, 1)
+  press(play)
+  t.is(looper.state, 'playing')
+  press(record)
+  t.is(looper.state, 'overdub')
+  press(stop)
+  t.is(looper.state, 'stopped')
+  press(stop)
+  t.is(looper.state, 'stopped')
+  // Play from the top, stopped or not.
+  press(104)
+  output.advance(0.7)
+  t.true(looper.position() > 0)
+  press(104)
+  t.true(looper.position() < 10)
+
+  const { metronome, quantize } = looper
+  press(76)
+  t.is(looper.metronome, !metronome)
+  press(75)
+  t.not(looper.quantize, quantize)
+  press(105)
+  t.true(machine.muted)
+  const { name } = machine.patch
+  press(107)
+  t.not(machine.patch.name, name)
+  press(106)
+  t.is(machine.patch.name, name)
+  press(77)
+  t.is(looper.notes().length, 0)
+  machine.dispose()
+})
+
+test('the header says which app the controller plays', (t) => {
+  const { machine } = makePlayed()
+  const text = () =>
+    headerParts(machine, { midi: ['Keys'] }).map((part) => part.text)
+  t.true(text().includes('midi: Keys'))
+  machine.setPlaying('tbass', false)
+  t.true(text().includes('midi: on tbass'))
+  machine.setPlaying('tsynth', true)
+  t.true(text().includes('midi: Keys'))
   machine.dispose()
 })
 

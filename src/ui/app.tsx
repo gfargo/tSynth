@@ -513,7 +513,7 @@ export const headerParts = (
       drop: 4,
     },
     sync !== undefined && { text: sync, dim: true, drop: 1 },
-    midiPart(midi),
+    midiPart(midi, { playing: machine.playing }),
     fxPart(fx),
   ])
   if (wait === undefined) {
