@@ -15,6 +15,7 @@ export const FLAGS = {
   force: { type: 'boolean', default: false },
   sync: { type: 'boolean', default: false },
   midi: { type: 'string' },
+  key: { type: 'string' },
   fx: { type: 'boolean', default: true },
   fresh: { type: 'boolean', default: false },
 } as const

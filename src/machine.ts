@@ -1,3 +1,4 @@
+import { playKey } from '@gfargo/tsoundkit/scales'
 import { CHORD_SHAPES, chordName, chordNotes } from '@gfargo/tsoundkit/chords'
 import type { KeptLoop } from '@gfargo/tsoundkit/loop-file'
 import {
@@ -1204,7 +1205,7 @@ export class SynthMachine {
     pedalled = false
   ): void {
     const shape = this.chordShape
-    const notes = shape ? chordNotes(root, shape) : [root]
+    const notes = playKey.fitAll(shape ? chordNotes(root, shape) : [root])
     const key: HeldKey = { root, velocity, notes, handles: [], pedalled }
     this.held.set(id, key)
     // A key pressed ends a held arpeggio's one pass.
