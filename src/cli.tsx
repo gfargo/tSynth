@@ -15,6 +15,7 @@ import {
 import { renderApp } from '@gfargo/tsoundkit/start'
 import { runUntilExit } from '@gfargo/tsoundkit/terminal'
 import { applyTheme } from '@gfargo/tsoundkit/theme'
+import { remindOfUpdate } from '@gfargo/tsoundkit/updates'
 import {
   describeLoop,
   keepLoop,
@@ -635,6 +636,15 @@ const shutDown = (): boolean => {
 
   return false
 }
+
+// Looked up in the background, once a day, and quiet when there's nothing new.
+void remindOfUpdate({
+  app: 'tSynth',
+  from: import.meta.url,
+  say(text) {
+    machine.say(text)
+  },
+})
 
 // However tSynth ends: quitting, Ctrl+C sent as a signal, a closed window,
 // a kill, or an error while drawing. Ink puts the terminal back, then the

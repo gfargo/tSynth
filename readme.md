@@ -36,6 +36,8 @@ tsynth
 
 For the best sound, install [SoX](https://sourceforge.net/projects/sox/) (`brew install sox`, `apt install sox` or `winget install sox`). See [Sound](#sound).
 
+When a newer version is out, tSynth says so once a day and prints the command that updates it when you quit. It never updates by itself. `TSOUNDKIT_UPDATES=off` turns this off, and `npx @gfargo/tmusic update off` does it for good, in every app.
+
 ## Playing
 
 Notes sit on the middle letter row, laid out like a piano as in tPiano: `A` is C, `S` is D, up to `'`, with the black keys on the row above (`W E` `T Y U` `O P`). Hold `Shift` for a louder note. `Z` and `X`, or `[` and `]`, move the keys an octave down or up.
