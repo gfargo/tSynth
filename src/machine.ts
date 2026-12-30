@@ -1,6 +1,7 @@
 import { CHORD_SHAPES, chordName, chordNotes } from '@gfargo/tsoundkit/chords'
 import type { KeptLoop } from '@gfargo/tsoundkit/loop-file'
 import {
+  type LoopNote,
   Looper,
   type HeldNote,
   type LooperState,
@@ -29,6 +30,7 @@ import { MessageBoard } from '@gfargo/tsoundkit/messages'
 import type { MidiInputEvent } from '@gfargo/tsoundkit/midi-input'
 import { clearedMessage, unclearedMessage } from '@gfargo/tsoundkit/undo'
 import { actionKeyLabel } from '@gfargo/tsoundkit/keymap'
+import { NoteEditor, type NoteEditKey } from '@gfargo/tsoundkit/note-edit'
 import { KEYS, midiForKey } from './keys.js'
 import { BEND_RANGE, knobTurn, type KnobTurn } from './midi.js'
 import type { SynthEngine } from './engine.js'
@@ -46,6 +48,11 @@ How hard a key plays, as MIDI velocity: plain, and with Shift.
 */
 export const PLAIN_VELOCITY = 80
 export const LOUD_VELOCITY = 112
+
+/**
+How long a note picked while editing sounds, in seconds.
+*/
+const HEAR_SECONDS = 0.35
 
 /**
 The MIDI controller number of the mod wheel.
@@ -144,6 +151,10 @@ export class SynthMachine {
   readonly engine: SynthEngine
   readonly looper: Looper
   /**
+  Edits the loop's notes one at a time.
+  */
+  readonly editor: NoteEditor
+  /**
   The panel's section and the row picked in each.
   */
   section: Section = 'oscillators'
@@ -228,6 +239,14 @@ export class SynthMachine {
 
     this.lastLooperState = this.looper.state
     const { looper } = this
+    this.editor = new NoteEditor(looper, {
+      lowest: 0,
+      highest: 127,
+      label: noteName,
+      hear: (note) => {
+        this.hearNote(note)
+      },
+    })
     engine.arpClock = {
       tempo: () => looper.tempo,
       beatFrame: (frame) =>
@@ -870,6 +889,15 @@ export class SynthMachine {
       return
     }
 
+    if (undone.result === 'unedited' || undone.result === 'unremoved') {
+      this.say(
+        undone.result === 'unedited'
+          ? `Put ${noteName(undone.note.midi)} back as it was`
+          : `Brought back ${noteName(undone.note.midi)}`
+      )
+      return
+    }
+
     this.say(
       result === 'undone'
         ? 'Took back the last note'
@@ -908,6 +936,15 @@ export class SynthMachine {
     const back = this.looper.bringBack()
     if (back.result === 'cleared') {
       this.say(clearedMessage('the loop'))
+      return
+    }
+
+    if (back.result === 'edited' || back.result === 'removed') {
+      this.say(
+        back.result === 'edited'
+          ? `Changed ${noteName(back.note.midi)} again`
+          : `Removed ${noteName(back.note.midi)} again`
+      )
       return
     }
 
@@ -983,6 +1020,47 @@ export class SynthMachine {
   capture(): void {
     this.lost = undefined
     this.say(capturedText(this.looper.capture()))
+  }
+
+  /**
+  Start editing the loop's notes one at a time, or stop.
+  */
+  editNotes(): void {
+    this.lost = undefined
+    this.say(this.editor.toggle())
+    this.changed()
+  }
+
+  /**
+  A key while notes are edited. Whether the editor took it.
+  */
+  editKey(key: NoteEditKey): boolean {
+    const result = this.editor.press(key)
+    if (result === 'other') {
+      return false
+    }
+
+    if (result.say !== undefined) {
+      this.say(result.say)
+    }
+
+    this.changed()
+    return true
+  }
+
+  /**
+  Play a note picked or changed while the loop is stopped.
+  */
+  private hearNote({ midi, velocity }: Readonly<LoopNote>): void {
+    const { engine } = this
+    const from = this.output.playFrame()
+    engine.silenceLoop()
+    engine.scheduleNote(
+      midi,
+      from,
+      from + Math.round(HEAR_SECONDS * engine.sampleRate),
+      velocity
+    )
   }
 
   private clearNow(): void {

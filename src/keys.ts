@@ -7,6 +7,7 @@ import {
   type SharedAction,
 } from '@gfargo/tsoundkit/keymap'
 import type { KeyName, KeyPress } from '@gfargo/tsoundkit/keys'
+import { NOTE_EDIT_KEY } from '@gfargo/tsoundkit/note-edit'
 
 /**
 The keys tSynth shares with tPiano, tDrums, tBand and tBass, from
@@ -113,6 +114,7 @@ export const APP_CHARS = {
   previousLoop: ',',
   nextLoop: '.',
   capture: '6',
+  editNotes: NOTE_EDIT_KEY,
 } as const
 
 const chars = (text: string, shift?: boolean) =>
@@ -132,6 +134,7 @@ export const APP_KEYS: Record<string, ActionKeys> = {
   hold: { keys: chars('r'), label: 'arpeggiator hold' },
   patch: { keys: chars('v'), label: 'next patch (Shift: back)' },
   mute: { keys: chars('m'), label: 'mute on / off' },
+  editNotes: { keys: chars(NOTE_EDIT_KEY), label: "edit the loop's notes" },
   slots: { keys: chars('1234'), label: 'play a kept patch (Shift: keep)' },
   panel: {
     keys: [
