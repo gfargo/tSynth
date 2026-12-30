@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.20.0](https://github.com/gfargo/tSynth/compare/v0.19.0...v0.20.0) (2026-12-30)
+
+
+### 🌟 New Features
+
+* play in one key with the jam, and share the notes that sound ([#70](https://github.com/gfargo/tSynth/issues/70)) ([6d9d94f](https://github.com/gfargo/tSynth/commit/6d9d94f55360c38254e0e8ad199774512fcb7186))
+
+
+### 📝 Documentation
+
+* link the MIDI guide, and correct what the readme says about MIDI ([#68](https://github.com/gfargo/tSynth/issues/68)) ([2ca8c83](https://github.com/gfargo/tSynth/commit/2ca8c83b08cce048361c99ca2a261c87760653fd))
+
 ## [0.19.0](https://github.com/gfargo/tSynth/compare/v0.18.0...v0.19.0) (2026-12-30)
 
 
