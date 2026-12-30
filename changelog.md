@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/gfargo/tSynth/compare/v0.18.0...v0.19.0) (2026-12-30)
+
+
+### 🌟 New Features
+
+* edit the loop's notes one at a time, and a fader for the volume ([#66](https://github.com/gfargo/tSynth/issues/66)) ([c1ead49](https://github.com/gfargo/tSynth/commit/c1ead4926373a2ff353184a83f9e8cf751074f12))
+
 ## [0.18.0](https://github.com/gfargo/tSynth/compare/v0.17.1...v0.18.0) (2026-12-30)
 
 
