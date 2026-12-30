@@ -22,4 +22,5 @@ export const controllerShow = ({
     muted,
     idle: loop === 'armed' ? 'ready to record' : patch,
   }),
+  picked: patch,
 })

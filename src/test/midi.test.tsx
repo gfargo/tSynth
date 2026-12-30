@@ -501,6 +501,31 @@ test("a Launchkey's buttons work the loop and the patch", (t) => {
   machine.dispose()
 })
 
+test('Record ends the first take, and a clear comes back with Undo', (t) => {
+  const { machine, output, strike, letGo } = makePlayed()
+  const { looper } = machine
+  machine.pressButton('record')
+  strike(60)
+  output.advance(0.5)
+  letGo(60)
+  output.advance(1)
+  machine.pressButton('record')
+  t.is(looper.state, 'playing')
+  strike(64)
+  output.advance(0.2)
+  letGo(64)
+  t.is(looper.notes().length, 1)
+  machine.clearHeld()
+  t.false(looper.hasLoop)
+  machine.pressButton('undo')
+  t.is(looper.notes().length, 1)
+  machine.pressButton('stop')
+  machine.clearHeld()
+  machine.clearHeld()
+  t.is(machine.message, 'There is no loop to clear')
+  machine.dispose()
+})
+
 test('the header says which app the controller plays', (t) => {
   const { machine } = makePlayed()
   const text = () =>

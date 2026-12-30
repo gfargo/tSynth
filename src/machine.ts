@@ -513,7 +513,15 @@ export class SynthMachine {
       }
 
       case 'record': {
-        this.record()
+        // The first take ends here. The key goes on overdubbing, but someone
+        // at the controller may be about to play over the loop.
+        if (looper.state === 'first') {
+          looper.closeTake()
+          this.say('Loop closed: Record adds to it')
+        } else {
+          this.record()
+        }
+
         break
       }
 
@@ -841,6 +849,12 @@ export class SynthMachine {
 
   takeBackLayer(): void {
     this.lost = undefined
+    // A clear is taken back whole, as it is all the layers.
+    if (this.looper.canTakeBackClear) {
+      this.takeBackNote()
+      return
+    }
+
     this.say(
       this.looper.undoLayer()
         ? 'Took back the last layer'
@@ -891,15 +905,31 @@ export class SynthMachine {
       'clear',
       'Press \\ again to clear the loop',
       () => {
-        this.lost = undefined
-        this.looper.clear()
-        this.say(clearedMessage('the loop'))
+        this.clearNow()
       },
       type
     )
     if (asked === 'asked') {
       this.say('Press \\ again to clear the loop')
     }
+  }
+
+  /**
+  Undo was held on a controller: clear the loop. Holding it is the asking.
+  */
+  clearHeld(): void {
+    this.hearKey(undefined)
+    if (this.looper.hasLoop || this.looper.state !== 'stopped') {
+      this.clearNow()
+    } else {
+      this.say('There is no loop to clear')
+    }
+  }
+
+  private clearNow(): void {
+    this.lost = undefined
+    this.looper.clear()
+    this.say(clearedMessage('the loop'))
   }
 
   tempo(steps: number): void {
