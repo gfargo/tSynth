@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/gfargo/tSynth/compare/v0.17.1...v0.18.0) (2026-12-30)
+
+
+### 🌟 New Features
+
+* four loops, copying between them, and Capture MIDI ([#64](https://github.com/gfargo/tSynth/issues/64)) ([edc04e2](https://github.com/gfargo/tSynth/commit/edc04e2c3bfec3ea6f42697de2a37d7314568259))
+
 ## [0.17.1](https://github.com/gfargo/tSynth/compare/v0.17.0...v0.17.1) (2026-12-29)
 
 
