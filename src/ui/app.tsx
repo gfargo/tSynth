@@ -33,6 +33,7 @@ import type { Looper } from '@gfargo/tsoundkit/looper'
 import { loopPlaceText } from '@gfargo/tsoundkit/loop-text'
 import { paramText, patchParam } from '@gfargo/tsoundkit/patches'
 import { midiPart, type MidiInput } from '@gfargo/tsoundkit/midi-input'
+import { keyPart } from '@gfargo/tsoundkit/scales'
 import { barWait, type BarWait } from '@gfargo/tsoundkit/sync'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
 import { NOTE_EDIT_HINTS } from '@gfargo/tsoundkit/note-edit'
@@ -536,6 +537,7 @@ export const headerParts = (
       drop: 4,
     },
     sync !== undefined && { text: sync, dim: true, drop: 1 },
+    keyPart(),
     midiPart(midi, { playing: machine.playing }),
     fxPart(fx),
   ])

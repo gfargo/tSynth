@@ -33,6 +33,7 @@ import {
 import { PATCHES, type Patch } from '@gfargo/tsoundkit/patches'
 import { commandProblem } from '@gfargo/tsoundkit/players'
 import { followJam } from '@gfargo/tsoundkit/jam'
+import { startInKey } from '@gfargo/tsoundkit/scales'
 import { layersText, loopName } from '@gfargo/tsoundkit/loop-text'
 import { openMidiInput } from '@gfargo/tsoundkit/midi-input'
 import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
@@ -120,6 +121,10 @@ const helpText = (): string =>
     --undo           Notes ${firstKey('takeBackNote')} can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
     --sync           Play in time with tPiano, tDrums, tBass or tBand
                      running with --sync in another terminal
+    --key            Keep what you play in a scale: a key next to it plays the
+                     nearest note in it. A scale such as "D celtic" or "Am",
+                     an instrument such as "C harmonica" or "D whistle", or
+                     its notes, as in "D E F G A C"
     --midi           Which MIDI keyboards play it: auto (default: every one
                      plugged in, now or later), off, or part of a device's
                      name, such as --midi keystep; and which parts of it,
@@ -226,7 +231,8 @@ const flagProblem =
   latencyProblem(cli.flags.latency) ??
   outputNameProblem(cli.flags.output) ??
   commandProblem('--stream', cli.flags.stream) ??
-  midiProblem(cli.flags.midi)
+  midiProblem(cli.flags.midi) ??
+  startInKey(cli.flags.key)
 if (flagProblem !== undefined) {
   fail(flagProblem)
 }
@@ -519,6 +525,7 @@ const leaveJam = followJam({
   button(button) {
     machine.pressButton(button)
   },
+  playing: () => machine.looper.running,
   held: {
     undo() {
       machine.clearHeld()
@@ -536,6 +543,10 @@ const leaveJam = followJam({
   level(text) {
     machine.say(text)
   },
+  key(text) {
+    machine.say(text)
+  },
+  sounding: () => (machine.muted ? [] : machine.sounding),
 })
 
 // Its screen says what the synth is doing.

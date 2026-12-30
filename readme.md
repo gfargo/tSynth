@@ -157,6 +157,12 @@ Press `?` at any time for the full list of keys. tSynth needs at least 40×18; a
 
 ![The tSynth help screen, page 1 of 2, with the turn-pages footer](media/tsynth-help.svg)
 
+## Playing in a key
+
+`--key "D celtic"` keeps what you play in one scale: a key next to it plays the nearest note in it, so whatever you play goes with the instrument beside you. Name a scale (`"Am"`, `"E dorian"`, `"G minor pentatonic"`, `"D kurd"`), an instrument (`"C harmonica"`, `"C harmonica 2nd"` for one played in 2nd position, `"D whistle"`, `"C kalimba"`), or the notes themselves, the main one first (`"D3 A3 C4 D4 E4 F4 G4"`). Chords change to fit too. The header shows the key.
+
+In a jam, [tMusic](https://github.com/gfargo/tMusic) sets it for every app at once: `tmusic key "D celtic"`, also while the jam plays, and `tmusic key off`.
+
 ## Options
 
 ```text
@@ -167,6 +173,7 @@ Press `?` at any time for the full list of keys. tSynth needs at least 40×18; a
 --latency        Output latency in seconds, to line up recorded notes
 --undo           Notes Backspace can take back, 0-1000 (default 50)
 --sync           Play in time with tPiano, tDrums, tBass or tBand running with --sync in another terminal
+--key            Keep what you play in a scale: a key next to it plays the nearest note in it. A scale such as "D celtic" or "Am", an instrument such as "C harmonica" or "D whistle", or its notes, as in "D E F G A C"
 --midi           Which MIDI keyboards play it: auto (default), off or part of a device's name, and parts of it, such as auto:keys; auto:active plays it only while it's the app picked in a jam
 --no-fx          Don't send to tFx (sends only while tFx is running)
 --fresh          Start without the loop kept from last time
