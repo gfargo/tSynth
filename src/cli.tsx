@@ -545,6 +545,7 @@ const leaveJam = followJam({
   key(text) {
     machine.say(text)
   },
+  sounding: () => (machine.muted ? [] : machine.sounding),
 })
 
 // Its screen says what the synth is doing.
