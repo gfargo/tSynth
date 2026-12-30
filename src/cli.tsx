@@ -125,7 +125,8 @@ const helpText = (): string =>
                      name, such as --midi keystep; and which parts of it,
                      such as auto:keys or keystep:keys+knobs. In a jam,
                      auto:active plays it only while it's the app picked
-                     with the device or track buttons
+                     with the device or track buttons, and
+                     auto:active+active-knobs its knobs too
     --no-fx          Don't send to tFx (sends only while tFx is running)
     --fresh          Start on an empty loop; the last one stays in its place
     --loops          With export: how many times to play the loop, 1-${MAX_LOOPS}
@@ -531,6 +532,9 @@ const leaveJam = followJam({
   },
   changed({ active, app }) {
     machine.setPlaying(app, active)
+  },
+  level(text) {
+    machine.say(text)
   },
 })
 

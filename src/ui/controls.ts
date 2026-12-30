@@ -42,6 +42,16 @@ keys run up or down.
 const REPEATS = new Set<SynthAction>(['tempoDown', 'tempoUp'])
 
 /**
+Keys that act once however long they are held while notes are edited.
+*/
+const ONCE_WHILE_EDITING: ReadonlySet<string> = new Set([
+  'delete',
+  'backspace',
+  'escape',
+  'return',
+])
+
+/**
 Turns key presses into what tSynth does. Note keys go through a key
 tracker, so a held key holds its note where the terminal reports key
 releases and is estimated where it doesn't.
@@ -112,6 +122,10 @@ export class Controls {
     // Every key first, notes and arrows too: any key but the one a "press
     // again" question waits for forgets the question.
     machine.hearKey(askKeyOf(press), press.type)
+    if (this.editKey(press)) {
+      return
+    }
+
     const isNote =
       !press.ctrl &&
       !press.meta &&
@@ -164,6 +178,30 @@ export class Controls {
     }
 
     this.appKey(press)
+  }
+
+  /**
+  While the loop's notes are edited, the keys that do that come before what
+  they do otherwise. A held key repeats what it does, except taking notes out.
+  */
+  private editKey(press: Press): boolean {
+    const { machine } = this.options
+    if (
+      !machine.editor.active ||
+      this.state.showHelp ||
+      press.type === 'release' ||
+      press.ctrl ||
+      press.meta
+    ) {
+      return false
+    }
+
+    if (press.type === 'repeat' && ONCE_WHILE_EDITING.has(press.name ?? '')) {
+      return true
+    }
+
+    // The panel Tab moves around in is hidden.
+    return press.name === 'tab' || machine.editKey(press)
   }
 
   /**
@@ -266,6 +304,11 @@ export class Controls {
 
       case APP_CHARS.capture: {
         machine.capture()
+        break
+      }
+
+      case APP_CHARS.editNotes: {
+        machine.editNotes()
         break
       }
 

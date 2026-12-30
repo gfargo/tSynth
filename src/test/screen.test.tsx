@@ -145,3 +145,58 @@ test('a problem shows with "!" and is listed again in the help', async (t) => {
   app.unmount()
   machine.dispose()
 })
+
+for (const [columns, rows] of [
+  [80, 24],
+  [40, 18],
+] as const) {
+  test(`${columns}x${rows}: 7 edits the loop's notes on a roll in the panel's place`, async (t) => {
+    const { machine, output } = makeMachine()
+    for (const key of ['a', 'd', 'g']) {
+      machine.keyDown(key)
+      output.advance(0.3)
+      machine.keyUp(key)
+      output.advance(0.3)
+    }
+
+    machine.capture()
+    machine.playStop()
+    const app = renderSized(<App machine={machine} />, columns, rows)
+    await delay(20)
+    app.stdin.write('7')
+    await delay(20)
+    t.true(machine.editor.active)
+    const frame = app.frame()
+    t.log(frame)
+    t.true(frame.split('\n').length <= rows)
+    t.regex(frame, /Note 1 of 3: C4/v)
+    t.regex(frame, /E4/v)
+    // An arrow picks rather than turning the panel's setting, U undoes
+    // rather than playing, and Delete takes out the note picked.
+    const { patch } = machine
+    app.stdin.write('\u{1B}[C')
+    await delay(20)
+    t.is(machine.editor.picked?.midi, 64)
+    app.stdin.write('\u{1B}[A')
+    await delay(20)
+    t.deepEqual(
+      machine.looper.notes().map(({ midi }) => midi),
+      [60, 65, 67]
+    )
+    app.stdin.write('u')
+    await delay(20)
+    t.is(machine.editor.picked?.midi, 64)
+    app.stdin.write('\u{1B}[3~')
+    await delay(20)
+    t.is(machine.looper.notes().length, 2)
+    t.is(machine.patch, patch)
+    t.deepEqual(machine.heldNotes, [])
+    app.stdin.write(ESC)
+    await delay(60)
+    t.false(machine.editor.active)
+    machine.takeBackNote()
+    t.is(machine.looper.notes().length, 3)
+    app.unmount()
+    machine.dispose()
+  })
+}

@@ -35,6 +35,7 @@ import { paramText, patchParam } from '@gfargo/tsoundkit/patches'
 import { midiPart, type MidiInput } from '@gfargo/tsoundkit/midi-input'
 import { barWait, type BarWait } from '@gfargo/tsoundkit/sync'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
+import { NOTE_EDIT_HINTS } from '@gfargo/tsoundkit/note-edit'
 import { cellWidth, truncateCells } from '@gfargo/tsoundkit/text'
 import { isTooSmall, TooSmallScreen } from '@gfargo/tsoundkit/too-small'
 import { knobTurn } from '../midi.js'
@@ -44,6 +45,7 @@ import { KEYS } from '../keys.js'
 import { Controls } from './controls.js'
 import { HELP, helpNotesText, helpSections } from './help.js'
 import Keyboard, { KEYBOARD_WIDTH } from './keyboard.js'
+import NoteRoll from './note-roll.js'
 import Panel from './panel.js'
 import { COLORS, TOKENS } from './theme.js'
 
@@ -326,15 +328,19 @@ export default function App({
       ) : (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
           <Box marginTop={gaps ? 1 : 0} flexShrink={0}>
-            <Panel
-              patch={state.patch}
-              arp={state.arp}
-              arpOn={state.arpOn}
-              focus={machine.section}
-              rowIndex={(section) => machine.rowIndex(section)}
-              width={inner}
-              height={panelHeight}
-            />
+            {machine.editor.active ? (
+              <NoteRoll machine={machine} width={inner} height={panelHeight} />
+            ) : (
+              <Panel
+                patch={state.patch}
+                arp={state.arp}
+                arpOn={state.arpOn}
+                focus={machine.section}
+                rowIndex={(section) => machine.rowIndex(section)}
+                width={inner}
+                height={panelHeight}
+              />
+            )}
           </Box>
           <Box flexGrow={1} />
           <Box flexShrink={0}>
@@ -352,7 +358,10 @@ export default function App({
       <Box flexDirection="column" flexShrink={0}>
         <MessageLine message={message} width={inner} />
         <Text dimColor wrap="truncate-end">
-          {footerText(showHelp, inner, help.pages)}
+          {footerText(showHelp, inner, {
+            helpPages: help.pages,
+            editing: machine.editor.active,
+          })}
         </Text>
       </Box>
     </Box>
@@ -601,10 +610,20 @@ The keys line at the bottom.
 export const footerText = (
   showHelp: boolean,
   inner: number,
-  helpPages = 1
+  {
+    helpPages = 1,
+    editing = false,
+  }: { helpPages?: number; editing?: boolean } = {}
 ): string => {
   if (showHelp) {
     return helpFooterText(helpPages, inner, KEYS)
+  }
+
+  if (editing) {
+    return (
+      NOTE_EDIT_HINTS.find((text) => cellWidth(text) <= inner) ??
+      NOTE_EDIT_HINTS.at(-1)!
+    )
   }
 
   const key = (action: SharedAction) =>

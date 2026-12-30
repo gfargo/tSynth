@@ -1,4 +1,5 @@
 import { type KeyMap, actionKeyLabel } from '@gfargo/tsoundkit/keymap'
+import { NOTE_EDIT_HELP } from '@gfargo/tsoundkit/note-edit'
 import { KEYS, keysFor, labelFor } from '../keys.js'
 import { COLORS } from './theme.js'
 
@@ -51,10 +52,11 @@ export const helpSections = (): ReadonlyArray<
       shared('click'),
       shared('quantize'),
       shared('snapLoop'),
-      [', .  >', 'other loops / copy to an empty one'],
+      [', .  >', 'other loops / copy beside this one'],
       ['6', 'keep what you just played'],
     ],
   ],
+  ['Edit notes', NOTE_EDIT_HELP],
   [
     'App',
     [
@@ -81,7 +83,7 @@ export const helpNotesText = (midi: readonly string[] = []): string[] => {
     `V and 1-4 switch patch at once; a patch changed since it was picked shows "*", and ${bringBack} brings it back after a switch.`,
     ...(midi.length > 0
       ? [
-          `MIDI: ${midi.join(', ')} plays every note it has. Its pedal holds notes, its wheels bend and add vibrato, its knobs turn the filter, envelope, LFO and volume, and its transport buttons work the loop.`,
+          `MIDI: ${midi.join(', ')} plays every note it has. Its pedal holds notes, its wheels bend and add vibrato, its knobs turn the filter, envelope, LFO and volume, its first fader is how loud tSynth is, and its transport buttons work the loop.`,
         ]
       : []),
     'Your patches, your kept slots and the loop are saved as you go.',

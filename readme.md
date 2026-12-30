@@ -113,6 +113,7 @@ Plug in a MIDI keyboard, before or after you start tSynth, and play: the header 
 - **The sustain pedal** holds the MIDI keyboard's notes after you let go, and keeps them in the arpeggio while it's down. It doesn't hold notes played on letters.
 - **The mod wheel** adds up to a semitone of vibrato, at the speed and shape of the patch's LFO, on top of everything playing. It doesn't change the patch, and isn't recorded.
 - **The pitch wheel** bends what you play, and the arpeggio, up to two semitones each way. The loop stays on pitch, and the bend isn't recorded.
+- **Faders**: The first fader is how loud tSynth plays, and its header says `vol 64%` until it is full again. In a jam each app has a fader of its own, in the order they were started, and the ninth is all of them.
 - **The knobs** change the patch as `←` `→` do, and the message line says what each is set to. On a controller tSynth knows, such as a Launchkey, MPK mini or MiniLab, they are, from the left: cutoff, resonance, filter envelope amount, amp attack, amp release, LFO rate, LFO to filter and volume. On any other, the controller numbers MIDI sets aside for a sound work: 74 is the cutoff, 71 resonance, 73 attack and 72 release. A setting jumps to where the knob is when you turn it.
 - **Drum pads** are left out, so they don't sound as low synth notes. On a device tSynth doesn't know, that means notes on MIDI channel 10; put a keyboard set to it on another channel.
 - **The buttons** work the loop on a controller tSynth knows by name, such as a Launchkey: Play, Stop, Record and Loop. Record starts a take, and pressing it again closes the take and plays it (`Enter` goes on recording a new layer); after that it starts and stops adding a layer. Capture MIDI keeps what you just played, though nothing was recording. Loop also closes a take, and never starts one. Where it has them, Click, Quantise and Undo do what `5`, `8` and `Delete` do, up and down change the patch, ▶ (scene launch) plays from the top and Stop Solo Mute mutes. Hold Undo to clear the whole loop, and press it again to bring it back.
@@ -122,7 +123,7 @@ In a jam started by [tMusic](https://github.com/gfargo/tMusic) one controller pl
 
 With recording off, whatever you play goes over the loop, on a patch that plays one note at a time too: your notes have a voice of their own. While recording they share the loop's voice, to sound as they will once they're in it.
 
-On a Launchkey MK3 the other buttons work inside the app. Up and Down go through the patches. The track buttons go through the [four loops](#four-loops), and holding track right copies this one into the next empty one. Its screen shows the patch, the loop, the number of layers and a knob's name and setting as each changes.
+On a Launchkey MK3 the other buttons work inside the app. Up and Down go through the patches. The track buttons go through the [four loops](#four-loops), and holding track right copies this one to the place beside it. Its screen shows the patch, the loop, the number of layers and a knob's name and setting as each changes.
 
 On a Novation Launchkey MK3, the screen names the patch and says when the loop plays or records. The keyboard goes back to normal when the app quits. To leave it alone, such as for a DAW, run `tmusic lights off`, or put `{"midiLights": false}` in the `settings.json` of the `tsoundkit` config folder, beside tSynth's own.
 
@@ -145,7 +146,7 @@ The loop is saved as you go, and opens, stopped, the next time you start tSynth:
 There are four loops, each with its own notes, length and undo. The tempo, the grid and the click are the same for all.
 
 - `,` and `.` go to the loop before or after: on the next bar while one plays, at once when stopped. An empty one stops the loop there, ready for `Enter`.
-- `>` (`Shift`+`.`) copies this loop into the next empty one and carries on with the copy, without a jump. Add to it or take notes back, and the first is still there. A loop with notes is never written over.
+- `>` (`Shift`+`.`) copies this loop to the place beside it, moving the ones after along, and carries on with the copy, without a jump. Add to it or take notes back, and the first is still there. A loop with notes is never written over.
 - `6` captures: it keeps what you just played, though nothing was recording. Over a playing loop, the last pass you played becomes a layer. With no loop yet, what you played since the last pause of four seconds becomes one and starts playing, in time with the other apps with `--sync`, and otherwise at the tempo it sounds like you played at. The arpeggiator's notes are captured too.
 
 The header says which loop you're on once you use more than one, such as `loop 2/4`, or `loop 2/4 → 3` while the next one waits for its bar. All four are saved.
@@ -212,6 +213,22 @@ Every key is optional, and a flag typed on the command line wins over the file. 
 The actions are `record`, `playStop`, `takeBackNote`, `takeBackLayer`, `bringBack`, `clear`, `tempoDown`, `tempoUp`, `tapTempo`, `click`, `quantize`, `snapLoop`, `exportMidi`, `help` and `silence`. A key is `Enter`, `Space`, `Esc`, `Tab`, `Backspace`, `Delete`, an arrow, or a letter, digit or symbol, with `Ctrl+`, `Alt+` or `Shift+` in front. `tempoUp` and `tempoDown` can't be on a key that needs Shift, because Shift makes them step by 5. Where a terminal sends Alt with every key, a key still works as it does without Alt.
 
 What can't be bound: `quit` and `suspend` stay on Ctrl+C and Ctrl+Z, and no other action can take those. F1 to F12, Home, End, Insert, PgUp and PgDn can't be used. `sampleSets` isn't an action in tSynth, as it plays its own patches. A key that tSynth already uses (the note keys, `Z X [ ]`, `C`, `Q`, `R`, `V`, `M`, `1`-`4`, `Tab` and the arrows) or another action has is turned down: the action keeps its key, and the problem is shown at the start. The footer and the help show the keys you chose.
+
+### Editing notes
+
+`7` puts the loop on a piano roll in the panel's place, with one note picked out, and the last line shows the keys. It works while the loop plays, and you hear each change on the next pass. Stopped, you hear each note as you pick it.
+
+| Key               | What it does                                                    |
+| ----------------- | --------------------------------------------------------------- |
+| `←` `→`           | Pick the note before or after                                   |
+| `↑` `↓`           | Its pitch (`Shift`: an octave)                                  |
+| `,` `.`           | Earlier or later, by the grid `8` picks, or a sixteenth without |
+| `[` `]`           | Shorter or longer, by the same step                             |
+| `Delete`          | Take the note out                                               |
+| `U` / `Y`         | Undo / redo                                                     |
+| `7`, `Esc`, Enter | Done                                                            |
+
+The other note keys and `Space` do what they always do.
 
 ### Exporting
 
