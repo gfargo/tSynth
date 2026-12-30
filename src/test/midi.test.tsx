@@ -456,7 +456,7 @@ test("a Launchkey's buttons work the loop and the patch", (t) => {
   press(loop)
   t.regex(machine.message!, /No loop yet/v)
   press(103)
-  t.regex(machine.message!, /one loop/v)
+  t.is(machine.message, 'Loop 2 of 4 is empty')
   press(record)
   t.is(looper.state, 'armed')
   press(loop)
@@ -606,6 +606,8 @@ test('the app plays from it, behind the help too', async (t) => {
   const { machine, app, strike, letGo, listening } = await renderPlayed('Keys')
   t.regex(app.frame(), /midi: Keys/v)
   app.stdin.write('?')
+  t.true(await shows(app.frame, /1\/\d/v))
+  app.stdin.write('\u{1B}[6~') // Page Down
   t.true(await shows(app.frame, /MIDI: Keys plays every note/v))
   strike(60, PLAIN_VELOCITY)
   t.deepEqual(machine.heldNotes, [60])

@@ -110,6 +110,9 @@ export const APP_CHARS = {
   hold: 'r',
   patch: 'v',
   mute: 'm',
+  previousLoop: ',',
+  nextLoop: '.',
+  capture: '6',
 } as const
 
 const chars = (text: string, shift?: boolean) =>

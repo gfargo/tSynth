@@ -30,11 +30,14 @@ import {
 import { actionKeyLabel, type SharedAction } from '@gfargo/tsoundkit/keymap'
 import { noteName } from '@gfargo/tsoundkit/instrument'
 import type { Looper } from '@gfargo/tsoundkit/looper'
+import { loopPlaceText } from '@gfargo/tsoundkit/loop-text'
+import { paramText, patchParam } from '@gfargo/tsoundkit/patches'
 import { midiPart, type MidiInput } from '@gfargo/tsoundkit/midi-input'
 import { barWait, type BarWait } from '@gfargo/tsoundkit/sync'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
 import { cellWidth, truncateCells } from '@gfargo/tsoundkit/text'
 import { isTooSmall, TooSmallScreen } from '@gfargo/tsoundkit/too-small'
+import { knobTurn } from '../midi.js'
 import type { SynthMachine } from '../machine.js'
 import { arpText } from '../panel.js'
 import { KEYS } from '../keys.js'
@@ -76,7 +79,8 @@ type FxLink = {
 /**
 What the app needs of the MIDI devices.
 */
-type MidiSource = Pick<MidiInput, 'listen' | 'devices'>
+type MidiSource = Pick<MidiInput, 'listen' | 'devices'> &
+  Partial<Pick<MidiInput, 'turned'>>
 
 export type AppProps = {
   readonly machine: SynthMachine
@@ -151,6 +155,14 @@ const useMidi = (
       midi?.listen({
         event(event) {
           machine.hearMidi(event)
+          const turn = event.type === 'control' ? knobTurn(event) : undefined
+          if (turn !== undefined && 'device' in event) {
+            midi.turned?.(
+              event.device,
+              patchParam(turn.key).label,
+              paramText(machine.patch, turn.key)
+            )
+          }
         },
         devices({ connected, gone }) {
           setDevices([...midi.devices])
@@ -481,6 +493,7 @@ export const headerParts = (
 ): HeaderPart[] => {
   const { looper } = machine
   const layers = looper.layerCount
+  const place = loopPlaceText(looper)
   const wait = loopWait(machine)
   const loop = loopText(looper, { wait })
   const { name } = machine.patch
@@ -499,6 +512,7 @@ export const headerParts = (
     sound !== undefined && soundPart(sound),
     loop,
     layers > 1 && { text: `${layers} layers`, dim: true, drop: 3 },
+    place !== undefined && { text: place, dim: true, drop: 4 },
     {
       text: `${Math.round(looper.tempo)} BPM`,
       short: `${Math.round(looper.tempo)}`,

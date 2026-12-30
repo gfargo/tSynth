@@ -8,6 +8,7 @@ export const controllerShow = ({
   loop,
   muted,
   patch,
+  loops = [],
 }: {
   /**
   The looper's state. Undefined without one.
@@ -15,6 +16,10 @@ export const controllerShow = ({
   readonly loop: LooperState | undefined
   readonly muted: boolean
   readonly patch: string
+  /**
+  Which loop it is, and how many layers it has.
+  */
+  readonly loops?: readonly string[]
 }): MidiShow => ({
   screen: appScreen('tSynth', {
     recording: loop === 'first' || loop === 'overdub',
@@ -22,5 +27,5 @@ export const controllerShow = ({
     muted,
     idle: loop === 'armed' ? 'ready to record' : patch,
   }),
-  picked: patch,
+  picked: [patch, ...loops],
 })

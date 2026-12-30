@@ -249,6 +249,26 @@ export class Controls {
         break
       }
 
+      case APP_CHARS.previousLoop: {
+        machine.stepLoop(-1)
+        break
+      }
+
+      case APP_CHARS.nextLoop: {
+        if (press.shift) {
+          machine.copyLoop()
+        } else {
+          machine.stepLoop(1)
+        }
+
+        break
+      }
+
+      case APP_CHARS.capture: {
+        machine.capture()
+        break
+      }
+
       case APP_CHARS.mute: {
         machine.toggleMute()
         break

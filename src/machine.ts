@@ -6,6 +6,11 @@ import {
   type LooperState,
 } from '@gfargo/tsoundkit/looper'
 import {
+  capturedText,
+  copyLoopNow,
+  pickedLoopText,
+} from '@gfargo/tsoundkit/loop-text'
+import {
   paramText,
   PATCHES,
   patchParam,
@@ -45,6 +50,11 @@ export const LOUD_VELOCITY = 112
 /**
 The MIDI controller number of the mod wheel.
 */
+/**
+How many loops there are.
+*/
+const LOOPS = 4
+
 const MOD_WHEEL = 1
 /**
 The LFO pitch knob the mod wheel reaches at the top: a semitone of vibrato.
@@ -74,6 +84,10 @@ export type SynthMachineOptions = {
   The loop kept from last time, to open.
   */
   loop?: KeptLoop
+  /**
+  Start on an empty loop, with `loop` and those kept with it in their places.
+  */
+  readonly fresh?: boolean
   /**
   Told of every change worth saving.
   */
@@ -183,6 +197,7 @@ export class SynthMachine {
     undo,
     tempo,
     loop,
+    fresh = false,
     onStateChange,
     messages,
     confirm,
@@ -204,8 +219,10 @@ export class SynthMachine {
     engine.patch = state.patch
     engine.setArpSettings(state.arp)
     engine.setArp(state.arpOn)
-    this.looper = new Looper(engine, { tempo, undoNotes: undo })
-    if (loop) {
+    this.looper = new Looper(engine, { tempo, undoNotes: undo, loops: LOOPS })
+    if (loop && fresh) {
+      this.looper.openBeside(loop)
+    } else if (loop) {
       this.looper.open(loop)
     }
 
@@ -222,6 +239,12 @@ export class SynthMachine {
       // Notes played unheard stay out of the loop, as in tPiano.
       if (engine.muted || (looper.state !== 'armed' && !looper.recordingNow)) {
         this.latchedFrom = undefined
+        if (!engine.muted) {
+          // Only remembered, for a capture.
+          const heard = looper.noteStart(midi, Math.round(velocity * 127), on)
+          looper.noteEnd(heard, off)
+        }
+
         return true
       }
 
@@ -567,9 +590,18 @@ export class SynthMachine {
         break
       }
 
-      case 'previousTrack':
+      case 'capture': {
+        this.capture()
+        break
+      }
+
+      case 'previousTrack': {
+        this.stepLoop(-1)
+        break
+      }
+
       case 'nextTrack': {
-        this.say('tSynth has one loop: Up and Down change the patch')
+        this.stepLoop(1)
         break
       }
     }
@@ -924,6 +956,33 @@ export class SynthMachine {
     } else {
       this.say('There is no loop to clear')
     }
+  }
+
+  /**
+  Go to the loop before or after this one.
+  */
+  stepLoop(steps: number): void {
+    const { looper } = this
+    const from = looper.nextLoop ?? looper.loopIndex
+    this.lost = undefined
+    this.say(pickedLoopText(looper, looper.pickLoop(from + steps)))
+  }
+
+  /**
+  Copy the loop into the next empty one, and go on with the copy.
+  */
+  copyLoop(): void {
+    this.hearKey(undefined)
+    this.lost = undefined
+    this.say(copyLoopNow(this.looper))
+  }
+
+  /**
+  Make what was just played part of the loop, though nothing was recording.
+  */
+  capture(): void {
+    this.lost = undefined
+    this.say(capturedText(this.looper.capture()))
   }
 
   private clearNow(): void {
