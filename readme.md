@@ -108,6 +108,8 @@ Mono and legato patches (Saw Lead, Square Lead, Acid, Sub Bass, Wobble) play one
 
 ### MIDI keyboards
 
+The [MIDI guide](https://music.griffen.codes/docs/tsynth/midi) has every control in tables, and [what a Launchkey MK3 does](https://music.griffen.codes/docs/midi/launchkey-mk3). To get your controller's pads and knobs supported, [request it](https://music.griffen.codes/midi#request).
+
 Plug in a MIDI keyboard, before or after you start tSynth, and play: the header names it (`midi: KeyStep 37`). It plays every note it has, whatever octave the letters are on, each as loud as you strike it (as far as the patch's velocity setting goes). Its notes work as the letters' do: a chord shape picked with `C` plays the whole chord from each key (keep pressing `C`, or `Shift+C` to go back, until the line above the keys says `one note a key`, for single notes), the arpeggiator runs over the keys you hold, and what you play goes into the loop with its velocity. The keys drawn on screen light only for the notes they cover.
 
 - **The sustain pedal** holds the MIDI keyboard's notes after you let go, and keeps them in the arpeggio while it's down. It doesn't hold notes played on letters.
@@ -117,7 +119,7 @@ Plug in a MIDI keyboard, before or after you start tSynth, and play: the header 
 - **The knobs** change the patch as `←` `→` do, and the message line says what each is set to. On a controller tSynth knows, such as a Launchkey, MPK mini or MiniLab, they are, from the left: cutoff, resonance, filter envelope amount, amp attack, amp release, LFO rate, LFO to filter and volume. On any other, the controller numbers MIDI sets aside for a sound work: 74 is the cutoff, 71 resonance, 73 attack and 72 release. A setting jumps to where the knob is when you turn it.
 - **Drum pads** are left out, so they don't sound as low synth notes. On a device tSynth doesn't know, that means notes on MIDI channel 10; put a keyboard set to it on another channel.
 - **The buttons** work the loop on a controller tSynth knows by name, such as a Launchkey: Play, Stop, Record and Loop. Record starts a take, and pressing it again closes the take and plays it (`Enter` goes on recording a new layer); after that it starts and stops adding a layer. Capture MIDI keeps what you just played, though nothing was recording. Loop also closes a take, and never starts one. Where it has them, Click, Quantise and Undo do what `5`, `8` and `Delete` do, up and down change the patch, ▶ (scene launch) plays from the top and Stop Solo Mute mutes. Hold Undo to clear the whole loop, and press it again to bring it back.
-- Faders do nothing.
+- The other faders do nothing in tSynth.
 
 In a jam started by [tMusic](https://github.com/gfargo/tMusic) one controller plays every app in turn: Device Select and Device Lock pick which, or the track buttons on one without those, and the header says `midi: on tbass` while it plays another. Stop twice stops them all. To do the same by hand, start each app with `--sync --midi auto:active`.
 
