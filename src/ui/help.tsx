@@ -51,6 +51,8 @@ export const helpSections = (): ReadonlyArray<
       shared('click'),
       shared('quantize'),
       shared('snapLoop'),
+      [', .  >', 'other loops / copy to an empty one'],
+      ['6', 'keep what you just played'],
     ],
   ],
   [

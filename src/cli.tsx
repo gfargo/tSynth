@@ -15,6 +15,7 @@ import {
 import { renderApp } from '@gfargo/tsoundkit/start'
 import { runUntilExit } from '@gfargo/tsoundkit/terminal'
 import { applyTheme } from '@gfargo/tsoundkit/theme'
+import { remindOfUpdate } from '@gfargo/tsoundkit/updates'
 import {
   describeLoop,
   keepLoop,
@@ -32,6 +33,7 @@ import {
 import { PATCHES, type Patch } from '@gfargo/tsoundkit/patches'
 import { commandProblem } from '@gfargo/tsoundkit/players'
 import { followJam } from '@gfargo/tsoundkit/jam'
+import { layersText, loopName } from '@gfargo/tsoundkit/loop-text'
 import { openMidiInput } from '@gfargo/tsoundkit/midi-input'
 import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
 import {
@@ -125,8 +127,7 @@ const helpText = (): string =>
                      auto:active plays it only while it's the app picked
                      with the device or track buttons
     --no-fx          Don't send to tFx (sends only while tFx is running)
-    --fresh          Start without the loop kept from last time; it stays
-                     kept until you record a new one
+    --fresh          Start on an empty loop; the last one stays in its place
     --loops          With export: how many times to play the loop, 1-${MAX_LOOPS}
                      (default 1)
     --force          With export: replace the file if it already exists
@@ -150,6 +151,9 @@ const helpText = (): string =>
     ${firstKey('record')} records from your first note. ${firstKey('record')} again closes the loop and
     keeps recording over it, a layer each pass; ${firstKey('record')} once more just plays.
     ${keysFor('clear')} twice clears it, and ${firstKey('takeBackNote')} brings it back.
+    There are four loops: , and . go to the others, and > copies this one
+    into an empty one. 6 keeps what you just played, though nothing was
+    recording.
     The loop is saved as you go in
     ${loopFile}
     and opens, stopped, at the next start: ${firstKey('playStop')} plays it. tsynth export
@@ -399,7 +403,7 @@ if (loopLock.held) {
   })
 }
 
-const kept = cli.flags.fresh || !loopLock.held ? {} : readLoop(loopFile)
+const kept = loopLock.held ? readLoop(loopFile) : {}
 if (kept.problem !== undefined) {
   problems.push({ text: kept.problem, id: 'loop', short: kept.short })
 }
@@ -457,12 +461,13 @@ const machine = new SynthMachine({
   undo: options.undo,
   tempo: options.tempo,
   loop: kept.loop,
+  fresh: cli.flags.fresh,
   onStateChange(next) {
     latestState = next
     saver.change()
   },
 })
-if (kept.loop !== undefined) {
+if (kept.loop !== undefined && !cli.flags.fresh) {
   if (options.tempo !== undefined) {
     machine.looper.setTempo(options.tempo)
   }
@@ -513,6 +518,14 @@ const leaveJam = followJam({
   button(button) {
     machine.pressButton(button)
   },
+  held: {
+    undo() {
+      machine.clearHeld()
+    },
+    nextTrack() {
+      machine.copyLoop()
+    },
+  },
   stop() {
     machine.stop()
   },
@@ -528,6 +541,7 @@ const showOnController = () => {
       loop: machine.looper.state,
       muted: machine.muted,
       patch: machine.patch.name,
+      loops: [loopName(machine.looper), layersText(machine.looper)],
     })
   )
 }
@@ -635,6 +649,15 @@ const shutDown = (): boolean => {
 
   return false
 }
+
+// Looked up in the background, once a day, and quiet when there's nothing new.
+void remindOfUpdate({
+  app: 'tSynth',
+  from: import.meta.url,
+  say(text) {
+    machine.say(text)
+  },
+})
 
 // However tSynth ends: quitting, Ctrl+C sent as a signal, a closed window,
 // a kill, or an error while drawing. Ink puts the terminal back, then the

@@ -36,6 +36,8 @@ tsynth
 
 For the best sound, install [SoX](https://sourceforge.net/projects/sox/) (`brew install sox`, `apt install sox` or `winget install sox`). See [Sound](#sound).
 
+When a newer version is out, tSynth says so once a day and prints the command that updates it when you quit. It never updates by itself. `TSOUNDKIT_UPDATES=off` turns this off, and `npx @gfargo/tmusic update off` does it for good, in every app.
+
 ## Playing
 
 Notes sit on the middle letter row, laid out like a piano as in tPiano: `A` is C, `S` is D, up to `'`, with the black keys on the row above (`W E` `T Y U` `O P`). Hold `Shift` for a louder note. `Z` and `X`, or `[` and `]`, move the keys an octave down or up.
@@ -113,14 +115,14 @@ Plug in a MIDI keyboard, before or after you start tSynth, and play: the header 
 - **The pitch wheel** bends what you play, and the arpeggio, up to two semitones each way. The loop stays on pitch, and the bend isn't recorded.
 - **The knobs** change the patch as `←` `→` do, and the message line says what each is set to. On a controller tSynth knows, such as a Launchkey, MPK mini or MiniLab, they are, from the left: cutoff, resonance, filter envelope amount, amp attack, amp release, LFO rate, LFO to filter and volume. On any other, the controller numbers MIDI sets aside for a sound work: 74 is the cutoff, 71 resonance, 73 attack and 72 release. A setting jumps to where the knob is when you turn it.
 - **Drum pads** are left out, so they don't sound as low synth notes. On a device tSynth doesn't know, that means notes on MIDI channel 10; put a keyboard set to it on another channel.
-- **The buttons** work the loop on a controller tSynth knows by name, such as a Launchkey: Play, Stop, Record (as `Enter`) and Loop, which closes the take and plays it without recording over it. Where it has them, Click, Quantise and Undo do what `5`, `8` and `Delete` do, up and down change the patch, ▶ (scene launch) plays from the top and Stop Solo Mute mutes.
+- **The buttons** work the loop on a controller tSynth knows by name, such as a Launchkey: Play, Stop, Record and Loop. Record starts a take, and pressing it again closes the take and plays it (`Enter` goes on recording a new layer); after that it starts and stops adding a layer. Capture MIDI keeps what you just played, though nothing was recording. Loop also closes a take, and never starts one. Where it has them, Click, Quantise and Undo do what `5`, `8` and `Delete` do, up and down change the patch, ▶ (scene launch) plays from the top and Stop Solo Mute mutes. Hold Undo to clear the whole loop, and press it again to bring it back.
 - Faders do nothing.
 
 In a jam started by [tMusic](https://github.com/gfargo/tMusic) one controller plays every app in turn: Device Select and Device Lock pick which, or the track buttons on one without those, and the header says `midi: on tbass` while it plays another. Stop twice stops them all. To do the same by hand, start each app with `--sync --midi auto:active`.
 
 With recording off, whatever you play goes over the loop, on a patch that plays one note at a time too: your notes have a voice of their own. While recording they share the loop's voice, to sound as they will once they're in it.
 
-On a Launchkey MK3 the other buttons work inside the app. Up and Down go through the patches.
+On a Launchkey MK3 the other buttons work inside the app. Up and Down go through the patches. The track buttons go through the [four loops](#four-loops), and holding track right copies this one into the next empty one. Its screen shows the patch, the loop, the number of layers and a knob's name and setting as each changes.
 
 On a Novation Launchkey MK3, the screen names the patch and says when the loop plays or records. The keyboard goes back to normal when the app quits. To leave it alone, such as for a DAW, run `tmusic lights off`, or put `{"midiLights": false}` in the `settings.json` of the `tsoundkit` config folder, beside tSynth's own.
 
@@ -136,7 +138,17 @@ Press `Enter`, and recording starts from your first note. Press `Enter` again to
 
 ![Overdubbing on a two-bar loop with the Pluck patch](media/tsynth-loop.svg)
 
-The loop is saved as you go, and opens, stopped, the next time you start tSynth: `Space` plays it. `--fresh` starts without it, and it stays kept until you record a new one. `8` picks a grid the notes you record next snap to, and `5` turns the click off and on (the header says `click off` while it is off). Changing the grid leaves notes already recorded where they are; `*` (`Shift`+`8`) snaps those to the grid too, keeping their lengths, as if you'd played them on it. `Backspace` puts them back where you played them, and `Ctrl+Y` snaps them again.
+The loop is saved as you go, and opens, stopped, the next time you start tSynth: `Space` plays it. `--fresh` starts on an empty loop and leaves the last one in its place (with all four in use, recording then replaces them). `8` picks a grid the notes you record next snap to, and `5` turns the click off and on (the header says `click off` while it is off). Changing the grid leaves notes already recorded where they are; `*` (`Shift`+`8`) snaps those to the grid too, keeping their lengths, as if you'd played them on it. `Backspace` puts them back where you played them, and `Ctrl+Y` snaps them again.
+
+#### Four loops
+
+There are four loops, each with its own notes, length and undo. The tempo, the grid and the click are the same for all.
+
+- `,` and `.` go to the loop before or after: on the next bar while one plays, at once when stopped. An empty one stops the loop there, ready for `Enter`.
+- `>` (`Shift`+`.`) copies this loop into the next empty one and carries on with the copy, without a jump. Add to it or take notes back, and the first is still there. A loop with notes is never written over.
+- `6` captures: it keeps what you just played, though nothing was recording. Over a playing loop, the last pass you played becomes a layer. With no loop yet, what you played since the last pause of four seconds becomes one and starts playing, in time with the other apps with `--sync`, and otherwise at the tempo it sounds like you played at. The arpeggiator's notes are captured too.
+
+The header says which loop you're on once you use more than one, such as `loop 2/4`, or `loop 2/4 → 3` while the next one waits for its bar. All four are saved.
 
 Press `?` at any time for the full list of keys. tSynth needs at least 40×18; anything smaller shows a note asking for more room while the sound keeps playing.
 
