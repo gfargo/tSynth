@@ -525,6 +525,7 @@ const leaveJam = followJam({
   button(button) {
     machine.pressButton(button)
   },
+  playing: () => machine.looper.running,
   held: {
     undo() {
       machine.clearHeld()
