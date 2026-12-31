@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/gfargo/tSynth/compare/v0.20.0...v0.21.0) (2026-12-31)
+
+
+### 🌟 New Features
+
+* Quantise snaps the loop's notes, and tSynth takes turns in a jam by itself ([#71](https://github.com/gfargo/tSynth/issues/71)) ([2a94b11](https://github.com/gfargo/tSynth/commit/2a94b11096fe9b327db63496f4133df1913402a8))
+
 ## [0.20.0](https://github.com/gfargo/tSynth/compare/v0.19.0...v0.20.0) (2026-12-30)
 
 
