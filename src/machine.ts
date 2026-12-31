@@ -1168,7 +1168,9 @@ export class SynthMachine {
       this.say(
         quantize === 'off'
           ? 'Snap off: the notes are back where you played them'
-          : `Snapped ${notesText(moved)} to ${quantize}`
+          : moved === 0
+            ? `Every note is on the ${quantize} grid already`
+            : `Snapped ${notesText(moved)} to ${quantize}`
       )
     }
   }
