@@ -128,10 +128,10 @@ const helpText = (): string =>
     --midi           Which MIDI keyboards play it: auto (default: every one
                      plugged in, now or later), off, or part of a device's
                      name, such as --midi keystep; and which parts of it,
-                     such as auto:keys or keystep:keys+knobs. In a jam,
-                     auto:active plays it only while it's the app picked
-                     with the device or track buttons, and
-                     auto:active+active-knobs its knobs too
+                     such as auto:keys or keystep:keys+knobs. In a jam (--sync)
+                     it plays only while it's the app picked with the device or
+                     track buttons, as auto:active+active-knobs does; auto:all
+                     plays it always
     --no-fx          Don't send to tFx (sends only while tFx is running)
     --fresh          Start on an empty loop; the last one stays in its place
     --loops          With export: how many times to play the loop, 1-${MAX_LOOPS}
@@ -532,6 +532,9 @@ const leaveJam = followJam({
     },
     nextTrack() {
       machine.copyLoop()
+    },
+    quantize() {
+      machine.holdQuantize()
     },
   },
   stop() {

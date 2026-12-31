@@ -487,8 +487,18 @@ test("a Launchkey's buttons work the loop and the patch", (t) => {
   const { metronome, quantize } = looper
   press(76)
   t.is(looper.metronome, !metronome)
+  // It snaps what is recorded and leaves the grid, and Undo puts it back
+  // before it takes back a layer.
+  const ticks = () => looper.notes().map(({ tick }) => tick)
+  const played = ticks()
   press(75)
+  t.is(looper.quantize, quantize)
+  t.true(ticks().every((tick) => tick % 120 === 0))
+  t.regex(machine.message!, /^Snapped 1 note to|grid already/v)
+  machine.holdQuantize()
   t.not(looper.quantize, quantize)
+  press(77)
+  t.deepEqual(ticks(), played)
   press(105)
   t.true(machine.muted)
   const { name } = machine.patch

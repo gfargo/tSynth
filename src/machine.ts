@@ -6,7 +6,9 @@ import {
   Looper,
   type HeldNote,
   type LooperState,
+  SNAP_GRID,
 } from '@gfargo/tsoundkit/looper'
+import type { Quantize } from '@gfargo/tsoundkit/quantize'
 import {
   capturedText,
   copyLoopNow,
@@ -586,12 +588,12 @@ export class SynthMachine {
       }
 
       case 'quantize': {
-        this.cycleQuantize()
+        this.pressQuantize()
         break
       }
 
       case 'undo': {
-        this.takeBackLayer()
+        this.pressUndo()
         break
       }
 
@@ -1064,6 +1066,66 @@ export class SynthMachine {
     )
   }
 
+  /**
+  Undo on a controller: a snap goes back by itself, before the layer does.
+  */
+  private pressUndo(): void {
+    const moved = this.looper.undoSnap()
+    if (moved === undefined) {
+      this.takeBackLayer()
+      return
+    }
+
+    this.lost = undefined
+    this.say(
+      `Put ${notesText(moved)} back where you played ${moved === 1 ? 'it' : 'them'}`
+    )
+  }
+
+  /**
+  Quantise on a controller: it snaps the notes in the loop. Before there are
+  any it moves on to the next grid, as 8 does.
+  */
+  private pressQuantize(): void {
+    const pressed = this.looper.pressQuantize()
+    switch (pressed.result) {
+      case 'snapped': {
+        const undo = this.looper.undoNotes > 0 ? '; Undo puts them back' : ''
+        this.say(
+          `Snapped ${notesText(pressed.moved)} to ${pressed.quantize}${undo}`
+        )
+        break
+      }
+
+      case 'grid': {
+        this.sayGrid(pressed.quantize)
+        break
+      }
+
+      case 'on-grid': {
+        const { quantize } = this.looper
+        this.say(
+          `Every note is on the ${quantize === 'off' ? SNAP_GRID : quantize} grid already: hold Quantise for the next grid`
+        )
+        break
+      }
+
+      case 'grid-off':
+      case 'no-loop': {
+        this.say('Nothing to snap yet')
+        break
+      }
+    }
+  }
+
+  private sayGrid(quantize: Quantize): void {
+    this.say(
+      quantize === 'off'
+        ? 'Notes land where you play them'
+        : `Notes snap to ${quantize}`
+    )
+  }
+
   private clearNow(): void {
     this.lost = undefined
     this.looper.clear()
@@ -1090,12 +1152,25 @@ export class SynthMachine {
   }
 
   cycleQuantize(): void {
-    const quantize = this.looper.cycleQuantize()
-    this.say(
-      quantize === 'off'
-        ? 'Notes land where you play them'
-        : `Notes snap to ${quantize}`
-    )
+    this.sayGrid(this.looper.cycleQuantize())
+  }
+
+  /**
+  Quantise held on a controller: the next grid. Straight after a snap the loop
+  is snapped to that one instead.
+  */
+  holdQuantize(): void {
+    this.lost = undefined
+    const { quantize, moved } = this.looper.holdQuantize()
+    if (moved === undefined) {
+      this.sayGrid(quantize)
+    } else {
+      this.say(
+        quantize === 'off'
+          ? 'Snap off: the notes are back where you played them'
+          : `Snapped ${notesText(moved)} to ${quantize}`
+      )
+    }
   }
 
   /**
