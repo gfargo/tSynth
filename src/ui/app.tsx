@@ -6,6 +6,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react'
+import { copyTitle } from '@gfargo/tsoundkit/copies'
 import {
   fxPart,
   headerParts as sharedHeaderParts,
@@ -510,7 +511,7 @@ export const headerParts = (
   const { edited } = machine
   const shown = sharedHeaderParts([
     // The name makes way for the rest last of all, as tPiano's does.
-    { text: 'tSynth', bold: true, color: COLORS.brand, drop: 0 },
+    { text: copyTitle('tSynth'), bold: true, color: COLORS.brand, drop: 0 },
     // A long patch name is cut before anything else goes.
     {
       text: patchText(name, edited, Infinity),
