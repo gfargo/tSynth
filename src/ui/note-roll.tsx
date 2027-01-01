@@ -17,13 +17,13 @@ export default function NoteRoll({ machine, width, height }: NoteRollProps) {
   const { looper, editor } = machine
   return (
     <PianoRoll
-      notes={looper.drawnNotes().map((note) => ({
+      notes={editor.markPicked(looper.drawnNotes()).map((note) => ({
         row: note.midi,
         tick: note.tick,
         length: note.length,
         accent: note.velocity > PLAIN_VELOCITY,
         newest: note.newest,
-        picked: editor.isPicked(note),
+        ...(note.picked === true && { picked: true }),
       }))}
       label={({ low }) => noteName(low)}
       span={{ lowest: 0, highest: 127 }}

@@ -14,6 +14,7 @@ import {
   OCTAVE_KEYS,
   sharedAction,
   type SynthAction,
+  EDIT_KEY,
 } from '../keys.js'
 import type { AskKey, SynthMachine } from '../machine.js'
 
@@ -41,6 +42,9 @@ keys run up or down.
 */
 const REPEATS = new Set<SynthAction>(['tempoDown', 'tempoUp'])
 
+const isEditKey = (press: Press): boolean =>
+  press.ctrl && !press.meta && press.char === EDIT_KEY
+
 /**
 Keys that act once however long they are held while notes are edited.
 */
@@ -49,6 +53,8 @@ const ONCE_WHILE_EDITING: ReadonlySet<string> = new Set([
   'backspace',
   'escape',
   'return',
+  'tab',
+  'i',
 ])
 
 /**
@@ -122,6 +128,17 @@ export class Controls {
     // Every key first, notes and arrows too: any key but the one a "press
     // again" question waits for forgets the question.
     machine.hearKey(askKeyOf(press), press.type)
+    if (isEditKey(press)) {
+      if (
+        (press.type === undefined || press.type === 'press') &&
+        !this.state.showHelp
+      ) {
+        machine.editNotes()
+      }
+
+      return
+    }
+
     if (this.editKey(press)) {
       return
     }
@@ -182,7 +199,8 @@ export class Controls {
 
   /**
   While the loop's notes are edited, the keys that do that come before what
-  they do otherwise. A held key repeats what it does, except taking notes out.
+  they do otherwise. A held key repeats what it does, except taking notes out,
+  copying and picking all.
   */
   private editKey(press: Press): boolean {
     const { machine } = this.options
@@ -196,12 +214,14 @@ export class Controls {
       return false
     }
 
-    if (press.type === 'repeat' && ONCE_WHILE_EDITING.has(press.name ?? '')) {
+    if (
+      press.type === 'repeat' &&
+      ONCE_WHILE_EDITING.has(press.name ?? press.char)
+    ) {
       return true
     }
 
-    // The panel Tab moves around in is hidden.
-    return press.name === 'tab' || machine.editKey(press)
+    return machine.editKey(press)
   }
 
   /**
@@ -347,6 +367,11 @@ export class Controls {
       }
 
       case 'bringBack': {
+        if (machine.editor.active) {
+          machine.editKey({ char: 'y' })
+          break
+        }
+
         machine.bringBack()
         break
       }

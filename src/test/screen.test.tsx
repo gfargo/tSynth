@@ -163,7 +163,7 @@ for (const [columns, rows] of [
     machine.playStop()
     const app = renderSized(<App machine={machine} />, columns, rows)
     await delay(20)
-    app.stdin.write('7')
+    app.stdin.write('\u{5}')
     await delay(20)
     t.true(machine.editor.active)
     const frame = app.frame()
@@ -184,6 +184,13 @@ for (const [columns, rows] of [
       [60, 65, 67]
     )
     app.stdin.write('u')
+    await delay(20)
+    t.is(machine.editor.picked?.midi, 64)
+    // Ctrl+Y and a controller's Undo work on the edits too.
+    app.stdin.write('\u{19}')
+    await delay(20)
+    t.is(machine.editor.picked?.midi, 65)
+    machine.pressButton('undo')
     await delay(20)
     t.is(machine.editor.picked?.midi, 64)
     app.stdin.write('\u{1B}[3~')

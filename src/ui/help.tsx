@@ -1,5 +1,5 @@
 import { type KeyMap, actionKeyLabel } from '@gfargo/tsoundkit/keymap'
-import { NOTE_EDIT_HELP } from '@gfargo/tsoundkit/note-edit'
+import { NOTE_EDIT_HELP, NOTE_EDIT_KEY } from '@gfargo/tsoundkit/note-edit'
 import { KEYS, keysFor, labelFor } from '../keys.js'
 import { COLORS } from './theme.js'
 
@@ -56,7 +56,13 @@ export const helpSections = (): ReadonlyArray<
       ['6', 'keep what you just played'],
     ],
   ],
-  ['Edit notes', NOTE_EDIT_HELP],
+  [
+    'Edit notes',
+    NOTE_EDIT_HELP.map(([key, text]) => [
+      key === NOTE_EDIT_KEY ? 'Ctrl+E' : key,
+      text,
+    ]),
+  ],
   [
     'App',
     [
