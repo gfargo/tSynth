@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/gfargo/tSynth/compare/v0.21.0...v0.22.0) (2027-01-01)
+
+
+### 🌟 New Features
+
+* run two tSynths at once, each with its own patches and loops ([#73](https://github.com/gfargo/tSynth/issues/73)) ([ff978e0](https://github.com/gfargo/tSynth/commit/ff978e0d590c29e63dde41f40d74b0e6b2a0e5c1))
+
 ## [0.21.0](https://github.com/gfargo/tSynth/compare/v0.20.0...v0.21.0) (2026-12-31)
 
 
