@@ -49,6 +49,8 @@ const ONCE_WHILE_EDITING: ReadonlySet<string> = new Set([
   'backspace',
   'escape',
   'return',
+  'tab',
+  'i',
 ])
 
 /**
@@ -182,7 +184,8 @@ export class Controls {
 
   /**
   While the loop's notes are edited, the keys that do that come before what
-  they do otherwise. A held key repeats what it does, except taking notes out.
+  they do otherwise. A held key repeats what it does, except taking notes out,
+  copying and picking all.
   */
   private editKey(press: Press): boolean {
     const { machine } = this.options
@@ -196,12 +199,14 @@ export class Controls {
       return false
     }
 
-    if (press.type === 'repeat' && ONCE_WHILE_EDITING.has(press.name ?? '')) {
+    if (
+      press.type === 'repeat' &&
+      ONCE_WHILE_EDITING.has(press.name ?? press.char)
+    ) {
       return true
     }
 
-    // The panel Tab moves around in is hidden.
-    return press.name === 'tab' || machine.editKey(press)
+    return machine.editKey(press)
   }
 
   /**

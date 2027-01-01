@@ -227,15 +227,20 @@ What can't be bound: `quit` and `suspend` stay on Ctrl+C and Ctrl+Z, and no othe
 
 `7` puts the loop on a piano roll in the panel's place, with one note picked out, and the last line shows the keys. It works while the loop plays, and you hear each change on the next pass. Stopped, you hear each note as you pick it.
 
-| Key               | What it does                                                    |
-| ----------------- | --------------------------------------------------------------- |
-| `←` `→`           | Pick the note before or after                                   |
-| `↑` `↓`           | Its pitch (`Shift`: an octave)                                  |
-| `,` `.`           | Earlier or later, by the grid `8` picks, or a sixteenth without |
-| `[` `]`           | Shorter or longer, by the same step                             |
-| `Delete`          | Take the note out                                               |
-| `U` / `Y`         | Undo / redo                                                     |
-| `7`, `Esc`, Enter | Done                                                            |
+What you do is done to every note picked. To transpose the loop, press `7`, `Tab`, then `↑` or `↓`. Picked notes move together and keep their timing, and transposing stops for all of them when one reaches the end of the keys, so chords keep their shape. In a long loop the roll shows the bars around the notes you picked.
+
+| Key               | What it does                                                          |
+| ----------------- | --------------------------------------------------------------------- |
+| `←` `→`           | Pick the note before or after. With `Shift`, pick more                |
+| `Tab`             | Pick every note, or go back to one                                    |
+| `↑` `↓`           | Transpose by a semitone (`Shift`: an octave)                          |
+| `,` `.`           | Earlier or later, by the grid `8` picks, or a sixteenth without       |
+| `[` `]`           | Shorter or longer, by the same step                                   |
+| `{` `}`           | Softer or louder                                                      |
+| `I`               | Copy to just after, with the copy picked, so `I` again adds another   |
+| `Delete`          | Take out                                                              |
+| `U` / `Y`         | Undo / redo, all the notes of a change at once                        |
+| `7`, `Esc`, Enter | Done                                                                  |
 
 The other note keys and `Space` do what they always do.
 

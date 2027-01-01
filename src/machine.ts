@@ -1026,7 +1026,7 @@ export class SynthMachine {
   }
 
   /**
-  Start editing the loop's notes one at a time, or stop.
+  Start editing the loop's notes, or stop.
   */
   editNotes(): void {
     this.lost = undefined
