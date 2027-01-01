@@ -27,6 +27,7 @@ import {
   Text,
   useFxState,
   useMessages,
+  KEY_RELEASE_TEXT,
 } from '@gfargo/tsoundkit/ink'
 import { actionKeyLabel, type SharedAction } from '@gfargo/tsoundkit/keymap'
 import { noteName } from '@gfargo/tsoundkit/instrument'
@@ -64,12 +65,6 @@ const MINIMUM = { columns: MIN_COLUMNS, rows: MIN_ROWS }
 How often the screen redraws while something plays, in milliseconds.
 */
 const FRAME_MS = 60
-
-/**
-Said once, the first time a key's release has to be guessed.
-*/
-export const RELEASES_NOTICE =
-  'Key releases are estimated in this terminal: ? help says more'
 
 /**
 What the header needs of tFx's link: what tFx says about tSynth's strip,
@@ -245,7 +240,7 @@ export default function App({
   // is free, so it doesn't hide what the key that showed it did.
   useEffect(() => {
     if (keyRelease === 'estimated' && message === undefined) {
-      machine.messages.notice(RELEASES_NOTICE, {
+      machine.messages.notice(KEY_RELEASE_TEXT.estimated, {
         once: 'releases',
         short: 'Key releases are estimated here',
       })
