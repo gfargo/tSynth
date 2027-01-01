@@ -1,3 +1,4 @@
+import { copyTitle } from '@gfargo/tsoundkit/copies'
 import type { LooperState } from '@gfargo/tsoundkit/looper'
 import { appScreen, type MidiShow } from '@gfargo/tsoundkit/midi-input'
 
@@ -21,7 +22,7 @@ export const controllerShow = ({
   */
   readonly loops?: readonly string[]
 }): MidiShow => ({
-  screen: appScreen('tSynth', {
+  screen: appScreen(copyTitle('tSynth'), {
     recording: loop === 'first' || loop === 'overdub',
     playing: loop === 'playing',
     muted,

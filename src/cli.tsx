@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import { claimCopy, copyFile } from '@gfargo/tsoundkit/copies'
 import { Autosaver, saveProblems } from '@gfargo/tsoundkit/autosave'
 import type { SoundState } from '@gfargo/tsoundkit/header'
 import {
@@ -251,7 +252,15 @@ if (cli.input[0] === 'patches') {
   process.exit(0)
 }
 
-const loaded = loadState(stateFile)
+// A second tSynth goes by a name of its own, and keeps its own patches and
+// loop. An export reads the first's.
+if (cli.input.length === 0) {
+  await claimCopy(SYNC_APP)
+}
+
+const ownState = copyFile(SYNC_APP, stateFile)
+const ownLoop = copyFile(SYNC_APP, loopFile)
+const loaded = loadState(ownState)
 let { state } = loaded
 if (picked !== undefined) {
   state = {
@@ -398,9 +407,9 @@ const options = startOptions(settings, {
   midi: cli.flags.midi,
 })
 
-// Only one tSynth keeps the loop at a time, so two don't write over each
-// other's.
-const loopLock = lockLoop(loopFile)
+// Each tSynth has a file of its own. This is for when it couldn't tell that
+// another is open, so that two don't write over each other's loop.
+const loopLock = lockLoop(ownLoop)
 if (loopLock.held) {
   process.once('exit', loopLock.release)
 } else {
@@ -410,7 +419,7 @@ if (loopLock.held) {
   })
 }
 
-const kept = loopLock.held ? readLoop(loopFile) : {}
+const kept = loopLock.held ? readLoop(ownLoop) : {}
 if (kept.problem !== undefined) {
   problems.push({ text: kept.problem, id: 'loop', short: kept.short })
 }
@@ -449,13 +458,13 @@ if (output.kind !== 'stream' && soundProblems.length > 0) {
 engine.heardFrame = () => output.heardFrame()
 let latestState = state
 const saveProblem = (error: Error) =>
-  `Couldn't save patches to ${stateFile}: ${error.message}`
+  `Couldn't save patches to ${ownState}: ${error.message}`
 // Replaced once the machine exists, to show the problem on screen.
 let showProblem = (_message: string, _id: string): void => undefined
 // Saves a moment after a change, and on quit. A file that couldn't be read
 // or copied aside is left alone. A failed save shows until one works.
 const saver = new Autosaver({
-  file: stateFile,
+  file: ownState,
   content: () => (loaded.keep ? undefined : serializeState(latestState)),
   saved: loaded.isNew ? undefined : serializeState(state),
   ...saveProblems(() => machine.messages, { text: saveProblem }),
@@ -487,7 +496,7 @@ if (kept.loop !== undefined && !cli.flags.fresh) {
 const loopKeeper = loopLock.held
   ? keepLoop({
       looper: machine.looper,
-      file: loopFile,
+      file: ownLoop,
       saved: kept.text,
       broken: kept.broken,
       onError(error) {

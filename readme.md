@@ -261,6 +261,8 @@ tsynth --sync   # in another
 
 The first app you start leads and the others follow its tempo. The loop starts on the next bar of the shared beat, the arpeggiator steps in time with that beat, and a tempo change in any app reaches all of them. tFx follows the beat too, so its echo lands on it. Until the loop's first bar, the top line counts down the beats to it, such as `▶ starts on the next bar, in 3 beats`. The same line says how the link stands, such as `sync: following tdrums` (shorter as the window narrows: `sync: following`, `sync: follow`), or `sync: leading, no other apps yet` while tSynth is on its own. When the others play at a tempo tSynth can't (it goes from 40 to 240 BPM), the line says `sync: out of time` and a message names the tempos. The apps link on the same computer, for the same user.
 
+You can play two of them: start tSynth again in another terminal and it is `tSynth 2`, on its screen, in the other apps and in tFx, and keeps its own patches and loops, in `patches-2.json` and `loop-2.json`. Each takes the lowest free number as it starts, so the one you start first is always plain tSynth.
+
 ### Playing through tFx
 
 Run [tFx](https://github.com/gfargo/tFx) in another terminal and tSynth's sound goes through its reverb and echo:
