@@ -12,6 +12,9 @@ import type { Quantize } from '@gfargo/tsoundkit/quantize'
 import {
   capturedText,
   copyLoopNow,
+  doubledAgainText,
+  doubleLoopNow,
+  undoubledText,
   pickedLoopText,
 } from '@gfargo/tsoundkit/loop-text'
 import {
@@ -887,6 +890,11 @@ export class SynthMachine {
       return
     }
 
+    if (undone.result === 'undoubled') {
+      this.say(undoubledText(undone.bars))
+      return
+    }
+
     if (undone.result === 'uncleared') {
       this.say(unclearedMessage('the loop'))
       return
@@ -937,6 +945,11 @@ export class SynthMachine {
     }
 
     const back = this.looper.bringBack()
+    if (back.result === 'doubled') {
+      this.say(doubledAgainText(back.bars))
+      return
+    }
+
     if (back.result === 'cleared') {
       this.say(clearedMessage('the loop'))
       return
@@ -1018,6 +1031,15 @@ export class SynthMachine {
   }
 
   /**
+  Make the loop twice as long. `undo` is what takes it back.
+  */
+  doubleLoop(undo?: string): void {
+    this.hearKey(undefined)
+    this.lost = undefined
+    this.say(doubleLoopNow(this.looper, undo))
+  }
+
+  /**
   Make what was just played part of the loop, though nothing was recording.
   */
   capture(): void {
@@ -1072,6 +1094,13 @@ export class SynthMachine {
   private pressUndo(): void {
     if (this.editor.active) {
       this.editKey({ char: 'u' })
+      return
+    }
+
+    const bars = this.looper.undoDouble()
+    if (bars !== undefined) {
+      this.lost = undefined
+      this.say(undoubledText(bars))
       return
     }
 

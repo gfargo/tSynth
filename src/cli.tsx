@@ -545,6 +545,14 @@ const leaveJam = followJam({
     quantize() {
       machine.holdQuantize()
     },
+    // While a take is recorded, Loop ends it as it goes down.
+    get loop() {
+      return machine.looper.recordingNow
+        ? undefined
+        : () => {
+            machine.doubleLoop('Undo')
+          }
+    },
   },
   stop() {
     machine.stop()

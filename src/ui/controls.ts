@@ -328,7 +328,12 @@ export class Controls {
       }
 
       case APP_CHARS.editNotes: {
-        machine.editNotes()
+        if (press.shift) {
+          machine.doubleLoop()
+        } else {
+          machine.editNotes()
+        }
+
         break
       }
 

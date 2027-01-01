@@ -141,8 +141,12 @@ export const APP_KEYS: Record<string, ActionKeys> = {
   patch: { keys: chars('v'), label: 'next patch (Shift: back)' },
   mute: { keys: chars('m'), label: 'mute on / off' },
   editNotes: {
-    keys: [{ char: EDIT_KEY, ctrl: true }, ...chars(NOTE_EDIT_KEY)],
+    keys: [{ char: EDIT_KEY, ctrl: true }, ...chars(NOTE_EDIT_KEY, false)],
     label: "edit the loop's notes",
+  },
+  double: {
+    keys: chars(NOTE_EDIT_KEY, true),
+    label: 'make the loop twice as long',
   },
   loops: { keys: chars(',.'), label: 'other loops (Shift+. copies)' },
   capture: { keys: chars('6'), label: 'keep what you just played' },
