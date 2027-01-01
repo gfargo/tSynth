@@ -44,32 +44,35 @@ Notes sit on the middle letter row, laid out like a piano as in tPiano: `A` is C
 
 ![The main screen: the patch panel with the filter's cutoff picked, a C major chord held on the keyboard](media/tsynth-main.svg)
 
-| Keys                                        | What they do                                            |
-| ------------------------------------------- | ------------------------------------------------------- |
-| `A S D F G H J K L ; '` and `W E T Y U O P` | Play a note (`Shift`: louder)                           |
-| `Z` `X` or `[` `]`                          | Octave down / up                                        |
-| `C` / `Shift+C`                             | Next chord shape / back (off plays single notes)        |
-| `Q` / `R`                                   | Arpeggiator on or off / hold                            |
-| `V` / `Shift+V`                             | Next patch / back                                       |
-| `1`–`4` / `Shift+1`–`4`                     | Play a kept patch / keep this patch there (press twice) |
-| `Tab` / `Shift+Tab`                         | Next section of the panel / back                        |
-| `↑` `↓`                                     | Pick a setting                                          |
-| `←` `→` (`Shift`: further)                  | Change it                                               |
-| `Enter`                                     | Record, close the loop, overdub                         |
-| `Space`                                     | Play or stop the loop                                   |
-| `Backspace`                                 | Take back the last note, or a clear                     |
-| `Delete` (or `Shift+Backspace`)             | Take back the last layer                                |
-| `Ctrl+Y`                                    | Bring back what was taken back, or an edited patch      |
-| `\`                                         | Clear the loop (press twice)                            |
-| `-` `=` (`Shift`: ±5) / `0`                 | Tempo down, up / tap the tempo                          |
-| `5` / `8`                                   | Click on or off / grid for the notes you record next    |
-| `*` (`Shift`+`8`)                           | Snap the notes already in the loop to that grid         |
-| `M`                                         | Mute all sound, or bring it back                        |
-| `9`                                         | Export the loop as WAV and MIDI                         |
-| `?` (or `/`)                                | Show or hide the help (`↑` `↓` or `PgUp` `PgDn` page)   |
-| `Esc`                                       | Silence everything, hide problems, or close the help    |
-| `Ctrl+Z`                                    | Suspend to the shell (`fg` brings it back)              |
-| `Ctrl+C`                                    | Quit (your patches and loop are saved)                  |
+| Keys                                        | What they do                                               |
+| ------------------------------------------- | ---------------------------------------------------------- |
+| `A S D F G H J K L ; '` and `W E T Y U O P` | Play a note (`Shift`: louder)                              |
+| `Z` `X` or `[` `]`                          | Octave down / up                                           |
+| `C` / `Shift+C`                             | Next chord shape / back (off plays single notes)           |
+| `Q` / `R`                                   | Arpeggiator on or off / hold                               |
+| `V` / `Shift+V`                             | Next patch / back                                          |
+| `1`–`4` / `Shift+1`–`4`                     | Play a kept patch / keep this patch there (press twice)    |
+| `Tab` / `Shift+Tab`                         | Next section of the panel / back                           |
+| `↑` `↓`                                     | Pick a setting                                             |
+| `←` `→` (`Shift`: further)                  | Change it                                                  |
+| `Enter`                                     | Record, close the loop, overdub                            |
+| `Space`                                     | Play or stop the loop                                      |
+| `Backspace`                                 | Take back the last note, or a clear                        |
+| `Delete` (or `Shift+Backspace`)             | Take back the last layer                                   |
+| `Ctrl+Y`                                    | Bring back what was taken back, or an edited patch         |
+| `\`                                         | Clear the loop (press twice)                               |
+| `-` `=` (`Shift`: ±5) / `0`                 | Tempo down, up / tap the tempo                             |
+| `5` / `8`                                   | Click on or off / grid for the notes you record next       |
+| `*` (`Shift`+`8`)                           | Snap the notes already in the loop to that grid            |
+| `,` `.` / `>`                               | Go to another loop / copy this one into the next empty one |
+| `6`                                         | Keep what you just played, though nothing was recording    |
+| `Ctrl+E` (or `7`)                           | Edit the loop's notes on the piano roll                    |
+| `M`                                         | Mute all sound, or bring it back                           |
+| `9`                                         | Export the loop as WAV and MIDI                            |
+| `?` (or `/`)                                | Show or hide the help (`↑` `↓` or `PgUp` `PgDn` page)      |
+| `Esc`                                       | Silence everything, hide problems, or close the help       |
+| `Ctrl+Z`                                    | Suspend to the shell (`fg` brings it back)                 |
+| `Ctrl+C`                                    | Quit (your patches and loop are saved)                     |
 
 The keys tSynth shares with [tPiano](https://github.com/gfargo/tPiano), [tDrums](https://github.com/gfargo/tDrums), [tBass](https://github.com/gfargo/tBass) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Enter`, `Space`, `Backspace`, `Ctrl+Y`, `-` `=`, `0`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `5` turns the click on and off everywhere but tDrums, which uses `B`; `8` picks a grid for new notes and `*` snaps the loop to it, as in tPiano and tBand, while tDrums and tBass have no snap; `9` writes WAV and MIDI as in tPiano, tDrums and tBass, while tBand saves MIDI from its Song screen; `/` opens the help too, as in tPiano, tDrums and tBass; `[` `]` change the octave as in tPiano, tBand and tBass; and `M` mutes all sound as in tPiano. While muted the header says `muted`, the loop keeps time and the keys still light up, but nothing is heard and nothing you play goes into the loop until `M` brings the sound back.
 
@@ -225,22 +228,22 @@ What can't be bound: `quit` and `suspend` stay on Ctrl+C and Ctrl+Z, and no othe
 
 ### Editing notes
 
-`7` puts the loop on a piano roll in the panel's place, with one note picked out, and the last line shows the keys. It works while the loop plays, and you hear each change on the next pass. Stopped, you hear each note as you pick it.
+`Ctrl+E`, or `7`, puts the loop on a piano roll in the panel's place, with one note picked out, and the last line shows the keys. It works while the loop plays, and you hear each change on the next pass. Stopped, you hear each note as you pick it.
 
-What you do is done to every note picked. To transpose the loop, press `7`, `Tab`, then `↑` or `↓`. Picked notes move together and keep their timing, and transposing stops for all of them when one reaches the end of the keys, so chords keep their shape. In a long loop the roll shows the bars around the notes you picked.
+What you do is done to every note picked. To transpose the loop, press `Ctrl+E`, `Tab`, then `↑` or `↓`. Picked notes move together and keep their timing, and transposing stops for all of them when one reaches the end of the keys, so chords keep their shape. In a long loop the roll shows the bars around the notes you picked.
 
-| Key               | What it does                                                          |
-| ----------------- | --------------------------------------------------------------------- |
-| `←` `→`           | Pick the note before or after. With `Shift`, pick more                |
-| `Tab`             | Pick every note, or go back to one                                    |
-| `↑` `↓`           | Transpose by a semitone (`Shift`: an octave)                          |
-| `,` `.`           | Earlier or later, by the grid `8` picks, or a sixteenth without       |
-| `[` `]`           | Shorter or longer, by the same step                                   |
-| `{` `}`           | Softer or louder                                                      |
-| `I`               | Copy to just after, with the copy picked, so `I` again adds another   |
-| `Delete`          | Take out                                                              |
-| `U` / `Y`         | Undo / redo, all the notes of a change at once                        |
-| `7`, `Esc`, Enter | Done                                                                  |
+| Key                    | What it does                                                        |
+| ---------------------- | ------------------------------------------------------------------- |
+| `←` `→`                | Pick the note before or after. With `Shift`, pick more              |
+| `Tab`                  | Pick every note, or go back to one                                  |
+| `↑` `↓`                | Transpose by a semitone (`Shift`: an octave)                        |
+| `,` `.`                | Earlier or later, by the grid `8` picks, or a sixteenth without     |
+| `[` `]`                | Shorter or longer, by the same step                                 |
+| `{` `}`                | Softer or louder                                                    |
+| `I`                    | Copy to just after, with the copy picked, so `I` again adds another |
+| `Delete`               | Take out                                                            |
+| `U` / `Y`              | Undo / redo, all the notes of a change at once                      |
+| `Ctrl+E`, `Esc`, Enter | Done                                                                |
 
 The other note keys and `Space` do what they always do.
 

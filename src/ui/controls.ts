@@ -14,6 +14,7 @@ import {
   OCTAVE_KEYS,
   sharedAction,
   type SynthAction,
+  EDIT_KEY,
 } from '../keys.js'
 import type { AskKey, SynthMachine } from '../machine.js'
 
@@ -40,6 +41,9 @@ Keys that may repeat while held: the arrows sweep a setting, and the tempo
 keys run up or down.
 */
 const REPEATS = new Set<SynthAction>(['tempoDown', 'tempoUp'])
+
+const isEditKey = (press: Press): boolean =>
+  press.ctrl && !press.meta && press.char === EDIT_KEY
 
 /**
 Keys that act once however long they are held while notes are edited.
@@ -124,6 +128,17 @@ export class Controls {
     // Every key first, notes and arrows too: any key but the one a "press
     // again" question waits for forgets the question.
     machine.hearKey(askKeyOf(press), press.type)
+    if (isEditKey(press)) {
+      if (
+        (press.type === undefined || press.type === 'press') &&
+        !this.state.showHelp
+      ) {
+        machine.editNotes()
+      }
+
+      return
+    }
+
     if (this.editKey(press)) {
       return
     }
@@ -352,6 +367,11 @@ export class Controls {
       }
 
       case 'bringBack': {
+        if (machine.editor.active) {
+          machine.editKey({ char: 'y' })
+          break
+        }
+
         machine.bringBack()
         break
       }

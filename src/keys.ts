@@ -103,6 +103,12 @@ export const OCTAVE_KEYS: Readonly<Record<string, -1 | 1>> = {
 }
 
 /**
+The key, with Ctrl, that edits notes on the piano roll, as in every app that
+has one. 7 does as well.
+*/
+export const EDIT_KEY = 'e'
+
+/**
 The other keys only tSynth has.
 */
 export const APP_CHARS = {
@@ -134,7 +140,12 @@ export const APP_KEYS: Record<string, ActionKeys> = {
   hold: { keys: chars('r'), label: 'arpeggiator hold' },
   patch: { keys: chars('v'), label: 'next patch (Shift: back)' },
   mute: { keys: chars('m'), label: 'mute on / off' },
-  editNotes: { keys: chars(NOTE_EDIT_KEY), label: "edit the loop's notes" },
+  editNotes: {
+    keys: [{ char: EDIT_KEY, ctrl: true }, ...chars(NOTE_EDIT_KEY)],
+    label: "edit the loop's notes",
+  },
+  loops: { keys: chars(',.'), label: 'other loops (Shift+. copies)' },
+  capture: { keys: chars('6'), label: 'keep what you just played' },
   slots: { keys: chars('1234'), label: 'play a kept patch (Shift: keep)' },
   panel: {
     keys: [

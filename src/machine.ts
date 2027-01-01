@@ -1070,6 +1070,11 @@ export class SynthMachine {
   Undo on a controller: a snap goes back by itself, before the layer does.
   */
   private pressUndo(): void {
+    if (this.editor.active) {
+      this.editKey({ char: 'u' })
+      return
+    }
+
     const moved = this.looper.undoSnap()
     if (moved === undefined) {
       this.takeBackLayer()
