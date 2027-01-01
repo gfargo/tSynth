@@ -48,9 +48,9 @@ const setup = (
 test('who joined or left', (t) => {
   t.is(
     appsNews(['tbass'], ['tbass', 'tdrums'], SYNC_APP),
-    'tdrums joined in time'
+    'tDrums joined in time'
   )
-  t.is(appsNews(['tbass', 'tdrums'], ['tbass'], SYNC_APP), 'tdrums left')
+  t.is(appsNews(['tbass', 'tdrums'], ['tbass'], SYNC_APP), 'tDrums left')
   t.is(appsNews(['tbass'], ['tbass'], SYNC_APP), undefined)
 })
 
@@ -71,13 +71,13 @@ test('a follower takes the leader’s tempo and says who changed it', (t) => {
     grid: { ...link.grid, tempo: 132 },
   })
   t.is(looper.tempo, 132)
-  t.true(said.includes('tpiano set the tempo to 132 BPM'))
+  t.true(said.includes('tPiano set the tempo to 132 BPM'))
 })
 
 test('apps joining and the leader leaving are news', (t) => {
   const { link, sync, said, changes } = setup()
   link.announce(['tpiano', 'tsynth', 'tdrums'])
-  t.true(said.includes('tdrums joined in time'))
+  t.true(said.includes('tDrums joined in time'))
   link.announce(['tsynth', 'tdrums'], 'leader')
   t.true(said.includes('The leader quit, so tSynth leads now'))
   t.true(changes() >= 2)
