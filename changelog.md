@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.1](https://github.com/gfargo/tSynth/compare/v0.22.0...v0.22.1) (2027-01-01)
+
+
+### 🐞 Bug Fixes
+
+* draw from the top, and tell tFx this app's fader ([#75](https://github.com/gfargo/tSynth/issues/75)) ([16f81df](https://github.com/gfargo/tSynth/commit/16f81df7b7ac849f8840131dfc1f0761af84580b))
+
 ## [0.22.0](https://github.com/gfargo/tSynth/compare/v0.21.0...v0.22.0) (2027-01-01)
 
 
