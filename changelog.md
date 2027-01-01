@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/gfargo/tSynth/compare/v0.22.1...v0.23.0) (2027-01-01)
+
+
+### 🌟 New Features
+
+* edit several notes of the loop at once ([#77](https://github.com/gfargo/tSynth/issues/77)) ([b3338ee](https://github.com/gfargo/tSynth/commit/b3338eee52f21601a5d1f538fe7a5689da1c3df4))
+
 ## [0.22.1](https://github.com/gfargo/tSynth/compare/v0.22.0...v0.22.1) (2027-01-01)
 
 
