@@ -6,6 +6,7 @@ import {
   type KeyPress,
 } from '@gfargo/tsoundkit/keys'
 import { tooSmallAllows } from '@gfargo/tsoundkit/too-small'
+import { fileReason } from '@gfargo/tsoundkit/text'
 import type { Key } from 'ink'
 import {
   APP_CHARS,
@@ -465,7 +466,7 @@ export class Controls {
     try {
       result = onExport()
     } catch (error) {
-      machine.problem(`Couldn't export: ${(error as Error).message}`, 'export')
+      machine.problem(`Couldn't export: ${fileReason(error)}`, 'export')
       return
     }
 
