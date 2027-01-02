@@ -1,8 +1,9 @@
+import { KEY_RELEASE_TEXT } from '@gfargo/tsoundkit/ink'
 import test from 'ava'
 import React from 'react'
 import { delay, eventually } from '@gfargo/tsoundkit/testing'
 import { renderSized } from '@gfargo/tsoundkit/testing/ink'
-import App, { RELEASES_NOTICE } from '../ui/app.js'
+import App from '../ui/app.js'
 import { makeMachine } from './helpers.js'
 
 /*
@@ -117,11 +118,13 @@ test('"releases estimated" is said once, not kept in the header', async (t) => {
   // A plain terminal: a key with no release reported.
   app.stdin.write('a')
   t.true(
-    await eventually(() => app.frame().includes('Key releases are estimated'))
+    await eventually(() => app.frame().includes('Key releases: estimated'))
   )
   const frame = app.frame()
   t.notRegex(frame.split('\n', 1)[0] ?? '', /releases/v)
-  t.false(machine.messages.notice(RELEASES_NOTICE, { once: 'releases' }))
+  t.false(
+    machine.messages.notice(KEY_RELEASE_TEXT.estimated, { once: 'releases' })
+  )
 })
 
 test('a problem shows with "!" and is listed again in the help', async (t) => {

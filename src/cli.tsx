@@ -57,6 +57,7 @@ import {
   exportWav,
   nothingSavedText,
 } from '@gfargo/tsoundkit/wav-export'
+import { fileReason } from '@gfargo/tsoundkit/text'
 import { SynthEngine } from './engine.js'
 import {
   EXPORT_RATE,
@@ -366,7 +367,7 @@ if (cli.input[0] === 'export') {
       loops: cli.flags.loops,
     })
   } catch (error) {
-    fail(`Couldn't write ${file}: ${(error as Error).message}`)
+    fail(`Couldn't write ${file}: ${fileReason(error)}`)
   }
 
   console.log(
@@ -458,7 +459,7 @@ if (output.kind !== 'stream' && soundProblems.length > 0) {
 engine.heardFrame = () => output.heardFrame()
 let latestState = state
 const saveProblem = (error: Error) =>
-  `Couldn't save patches to ${ownState}: ${error.message}`
+  `Couldn't save patches to ${ownState}: ${fileReason(error)}`
 // Replaced once the machine exists, to show the problem on screen.
 let showProblem = (_message: string, _id: string): void => undefined
 // Saves a moment after a change, and on quit. A file that couldn't be read
@@ -500,7 +501,7 @@ const loopKeeper = loopLock.held
       saved: kept.text,
       broken: kept.broken,
       onError(error) {
-        showProblem(`Couldn't keep the loop: ${error.message}`, 'keep')
+        showProblem(`Couldn't keep the loop: ${fileReason(error)}`, 'keep')
       },
     })
   : undefined
@@ -544,6 +545,14 @@ const leaveJam = followJam({
     },
     quantize() {
       machine.holdQuantize()
+    },
+    // While a take is recorded, Loop ends it as it goes down.
+    get loop() {
+      return machine.looper.recordingNow
+        ? undefined
+        : () => {
+            machine.doubleLoop('Undo')
+          }
     },
   },
   stop() {

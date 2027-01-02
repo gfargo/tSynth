@@ -54,6 +54,7 @@ export const helpSections = (): ReadonlyArray<
       shared('snapLoop'),
       [', .  >', 'other loops / copy beside this one'],
       ['6', 'keep what you just played'],
+      ['&', 'make the loop twice as long'],
     ],
   ],
   [
