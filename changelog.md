@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/gfargo/tSynth/compare/v0.23.0...v0.24.0) (2027-01-02)
+
+
+### 🌟 New Features
+
+* double the loop with & or by holding Loop ([#79](https://github.com/gfargo/tSynth/issues/79)) ([755d643](https://github.com/gfargo/tSynth/commit/755d643e51b754b8bc9e3ffa444fa8da0e9b925a))
+
 ## [0.23.0](https://github.com/gfargo/tSynth/compare/v0.22.1...v0.23.0) (2027-01-01)
 
 
